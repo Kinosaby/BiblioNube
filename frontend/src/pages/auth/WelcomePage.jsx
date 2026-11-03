@@ -128,10 +128,10 @@ export default function WelcomePage() {
                     </p>
                   </div>
                   <Link
-                    to="/login"
+                    to={usuario?.rol === 'bibliotecario' ? '/admin/dashboard' : '/login?modo=login'}
                     className="w-full py-2.5 px-4 rounded-sm bg-[#1b2a4a] hover:bg-[#111c33] text-white text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
                   >
-                    Acceso Administrativo
+                    {usuario?.rol === 'bibliotecario' ? 'Ir al Panel Administrativo' : 'Acceso Administrativo'}
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -145,20 +145,38 @@ export default function WelcomePage() {
                       <GraduationCap className="w-4 h-4 text-[#2e5a44]" />
                     </div>
                     <h3 className="font-serif-institucional font-bold text-base text-slate-900">
-                      Catálogo de Consulta (OPAC)
+                      Portal de Alumnos y Catálogo
                     </h3>
                     <p className="text-xs text-slate-600 leading-relaxed">
                       Búsqueda bibliográfica por título, autor, ISBN o categoría, verificación de
                       ejemplares disponibles en sala, préstamos vigentes y reseñas académicas.
                     </p>
                   </div>
-                  <Link
-                    to="/catalogo"
-                    className="w-full py-2.5 px-4 rounded-sm bg-[#2e5a44] hover:bg-[#204231] text-white text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
-                  >
-                    Consultar Catálogo Público
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
+                  <div className="space-y-2">
+                    <Link
+                      to="/catalogo"
+                      className="w-full py-2.5 px-4 rounded-sm bg-[#2e5a44] hover:bg-[#204231] text-white text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
+                    >
+                      Consultar Catálogo Público
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                    {!usuario && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Link
+                          to="/login?modo=login"
+                          className="py-1.5 px-3 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-semibold uppercase tracking-wider text-center transition-colors"
+                        >
+                          Login Alumno
+                        </Link>
+                        <Link
+                          to="/login?modo=registro"
+                          className="py-1.5 px-3 rounded-sm border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-semibold uppercase tracking-wider text-center transition-colors"
+                        >
+                          Alta Alumno
+                        </Link>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

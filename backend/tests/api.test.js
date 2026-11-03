@@ -235,3 +235,72 @@ test('8. Registrar préstamo, validar restricciones y registrar devolución', as
   assert.equal(devOk.status, 200);
   assert.equal(devOk.data.datos.estado, 'devuelto');
 });
+
+test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio y restablecimiento de contraseña', async () => {
+  // Login por matrícula
+  const loginMat = await peticion('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({
+      identificador: 'ALU-REAL-01',
+      password: 'Password123!'
+    })
+  });
+  assert.equal(loginMat.status, 200);
+  assert.equal(loginMat.data.usuario.correo, 'laura.mendez@institucion.edu.mx');
+
+  // Actualizar perfil propio
+  const actPerfil = await peticion('/api/auth/perfil', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${loginMat.data.token}` },
+    body: JSON.stringify({
+      nombre: 'Laura Elena'
+    })
+  });
+  assert.equal(actPerfil.status, 200);
+  assert.equal(actPerfil.data.usuario.nombre, 'Laura Elena');
+
+  // Cambiar contraseña desde sesión activa
+  const cambioPass = await peticion('/api/auth/cambiar-password', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${loginMat.data.token}` },
+    body: JSON.stringify({
+      password_actual: 'Password123!',
+      nueva_password: 'NuevaPassword456!'
+    })
+  });
+  assert.equal(cambioPass.status, 200);
+
+  // Verificar recuperación y restablecer contraseña
+  const verifRec = await peticion('/api/auth/recuperar-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      correo: 'laura.mendez@institucion.edu.mx',
+      matricula: 'ALU-REAL-01'
+    })
+  });
+  assert.equal(verifRec.status, 200);
+  assert.equal(verifRec.data.verificado, true);
+
+  const restPass = await peticion('/api/auth/restablecer-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      correo: 'laura.mendez@institucion.edu.mx',
+      matricula: 'ALU-REAL-01',
+      nueva_password: 'ClaveRestablecida789!'
+    })
+  });
+  assert.equal(restPass.status, 200);
+  assert.equal(restPass.data.restablecido, true);
+
+  // Confirmar login con la contraseña recién restablecida
+  const loginFinal = await peticion('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({
+      identificador: 'laura.mendez@institucion.edu.mx',
+      password: 'ClaveRestablecida789!'
+    })
+  });
+  assert.equal(loginFinal.status, 200);
+  assert.ok(loginFinal.data.token);
+});
+

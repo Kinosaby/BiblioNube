@@ -52,7 +52,22 @@ export function AuthProvider({ children }) {
     return res.usuario;
   };
 
+  const actualizarPerfil = async (datos) => {
+    const res = await api.auth.actualizarPerfil(datos);
+    if (res.token) {
+      guardarToken(res.token);
+    }
+    setUsuario(res.usuario);
+    return res.usuario;
+  };
+
+  const cambiarPassword = async (datos) => {
+    const res = await api.auth.cambiarPassword(datos);
+    return res;
+  };
+
   const cerrarSesion = () => {
+    api.auth.logout().catch(() => {});
     guardarToken('');
     setUsuario(null);
   };
@@ -66,6 +81,8 @@ export function AuthProvider({ children }) {
         refrescarEstadoSistema,
         iniciarSesion,
         registrarAlumno,
+        actualizarPerfil,
+        cambiarPassword,
         cerrarSesion
       }}
     >

@@ -1,4 +1,4 @@
-import { getDemoStore, generarObjectIdDemo } from './demoStore.js';
+import { getDemoStore, generarObjectIdDemo, persistirDemoStore } from './demoStore.js';
 import { AppError } from '../../utils/errors.js';
 
 export const demoNonRelationalRepository = {
@@ -29,6 +29,7 @@ export const demoNonRelationalRepository = {
     };
 
     store.resenas.unshift(nueva);
+    persistirDemoStore();
     return nueva;
   },
 
@@ -46,6 +47,7 @@ export const demoNonRelationalRepository = {
     };
 
     store.resenas[idx].respuestas.push(nuevaRespuesta);
+    persistirDemoStore();
     return store.resenas[idx];
   },
 
@@ -64,6 +66,7 @@ export const demoNonRelationalRepository = {
     };
 
     store.actividad.unshift(nuevoEvento);
+    persistirDemoStore();
     return nuevoEvento;
   },
 

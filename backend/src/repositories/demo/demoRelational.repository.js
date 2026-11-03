@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { getDemoStore, generarSiguienteId } from './demoStore.js';
+import { getDemoStore, generarSiguienteId, persistirDemoStore } from './demoStore.js';
 import { AppError } from '../../utils/errors.js';
 import { obtenerFechaHoyISO, evaluarVencimientoPrestamo } from '../../utils/dates.js';
 
@@ -102,6 +102,11 @@ export const demoRelationalRepository = {
     return sanitizarUsuarioPublico(u);
   },
 
+  async obtenerUsuarioConHashPorId(id) {
+    const store = getDemoStore();
+    return store.usuarios.find((item) => Number(item.id) === Number(id)) || null;
+  },
+
   async listarUsuarios(filtros = {}) {
     const store = getDemoStore();
     let resultado = store.usuarios.map(sanitizarUsuarioPublico);
@@ -165,6 +170,7 @@ export const demoRelationalRepository = {
     };
 
     store.usuarios.push(nuevo);
+    persistirDemoStore();
     return sanitizarUsuarioPublico(nuevo);
   },
 
@@ -204,6 +210,7 @@ export const demoRelationalRepository = {
     };
 
     store.usuarios[idx] = actualizado;
+    persistirDemoStore();
     return sanitizarUsuarioPublico(actualizado);
   },
 
@@ -228,6 +235,7 @@ export const demoRelationalRepository = {
       creado_en: new Date().toISOString()
     };
     store.categorias.push(nueva);
+    persistirDemoStore();
     return { ...nueva, total_libros: 0 };
   },
 
@@ -242,6 +250,7 @@ export const demoRelationalRepository = {
     if (dup) throw new AppError(`Ya existe otra categoría con el nombre "${nombre}".`, 409, 'DUPLICADO_CATEGORIA');
 
     store.categorias[idx] = { ...store.categorias[idx], nombre };
+    persistirDemoStore();
     return {
       ...store.categorias[idx],
       total_libros: store.libros.filter((l) => Number(l.categoria_id) === Number(id)).length
@@ -263,6 +272,7 @@ export const demoRelationalRepository = {
     }
 
     store.categorias.splice(idx, 1);
+    persistirDemoStore();
     return true;
   },
 
@@ -287,6 +297,7 @@ export const demoRelationalRepository = {
       creado_en: new Date().toISOString()
     };
     store.autores.push(nuevo);
+    persistirDemoStore();
     return { ...nuevo, total_libros: 0 };
   },
 
@@ -301,6 +312,7 @@ export const demoRelationalRepository = {
     if (dup) throw new AppError(`Ya existe otro autor con el nombre "${nombre}".`, 409, 'DUPLICADO_AUTOR');
 
     store.autores[idx] = { ...store.autores[idx], nombre };
+    persistirDemoStore();
     return {
       ...store.autores[idx],
       total_libros: store.libros_autores.filter((la) => Number(la.autor_id) === Number(id)).length
@@ -322,6 +334,7 @@ export const demoRelationalRepository = {
     }
 
     store.autores.splice(idx, 1);
+    persistirDemoStore();
     return true;
   },
 
@@ -418,6 +431,7 @@ export const demoRelationalRepository = {
       });
     }
 
+    persistirDemoStore();
     return this.obtenerLibroPorId(nuevoLibro.id);
   },
 
@@ -471,6 +485,7 @@ export const demoRelationalRepository = {
       }
     }
 
+    persistirDemoStore();
     return this.obtenerLibroPorId(id);
   },
 
@@ -490,6 +505,7 @@ export const demoRelationalRepository = {
 
     store.libros_autores = store.libros_autores.filter((la) => Number(la.libro_id) !== Number(id));
     store.libros.splice(idx, 1);
+    persistirDemoStore();
     return true;
   },
 
@@ -573,6 +589,7 @@ export const demoRelationalRepository = {
     };
 
     store.ejemplares.push(nuevo);
+    persistirDemoStore();
     return {
       ...nuevo,
       libro_titulo: libro.titulo
@@ -624,6 +641,7 @@ export const demoRelationalRepository = {
       actualizado_en: new Date().toISOString()
     };
 
+    persistirDemoStore();
     return store.ejemplares[idx];
   },
 
@@ -644,6 +662,7 @@ export const demoRelationalRepository = {
     }
 
     store.ejemplares.splice(idx, 1);
+    persistirDemoStore();
     return true;
   },
 
@@ -712,6 +731,7 @@ export const demoRelationalRepository = {
       actualizado_en: ahora
     };
 
+    persistirDemoStore();
     return hidratarPrestamo(nuevoPrestamo, store);
   },
 
@@ -752,6 +772,7 @@ export const demoRelationalRepository = {
       };
     }
 
+    persistirDemoStore();
     return hidratarPrestamo(store.prestamos[idx], store);
   },
 

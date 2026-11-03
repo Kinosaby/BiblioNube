@@ -14,15 +14,29 @@ export const postgresRelationalRepository = {
   async buscarUsuarioPorCredencial(identificador) {
     const supabase = getSupabaseClient();
     const limpio = String(identificador || '').trim();
-    const { data, error } = await supabase
+    if (!limpio) return null;
+
+    // Buscar primero por correo electrónico (case-insensitive)
+    const { data: porCorreo, error: errCorreo } = await supabase
       .from('usuarios')
       .select('*')
-      .or(`correo.ilike.${limpio},matricula.ilike.${limpio}`)
+      .ilike('correo', limpio)
       .limit(1)
       .maybeSingle();
 
-    if (error) throw new AppError(error.message, 500, 'DB_ERROR');
-    return data || null;
+    if (errCorreo) throw new AppError(errCorreo.message, 500, 'DB_ERROR');
+    if (porCorreo) return porCorreo;
+
+    // Si no coincide con correo, buscar por matrícula (case-insensitive)
+    const { data: porMatricula, error: errMatricula } = await supabase
+      .from('usuarios')
+      .select('*')
+      .ilike('matricula', limpio)
+      .limit(1)
+      .maybeSingle();
+
+    if (errMatricula) throw new AppError(errMatricula.message, 500, 'DB_ERROR');
+    return porMatricula || null;
   },
 
   async obtenerUsuarioPorId(id) {
@@ -35,6 +49,18 @@ export const postgresRelationalRepository = {
 
     if (error) throw new AppError(error.message, 500, 'DB_ERROR');
     return sanitizarUsuarioPublico(data);
+  },
+
+  async obtenerUsuarioConHashPorId(id) {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('usuarios')
+      .select('*')
+      .eq('id', Number(id))
+      .maybeSingle();
+
+    if (error) throw new AppError(error.message, 500, 'DB_ERROR');
+    return data || null;
   },
 
   async listarUsuarios(filtros = {}) {

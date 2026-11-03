@@ -20,12 +20,16 @@ router.get('/sistema/estado', resenasActividadController.obtenerEstadoSistema);
 router.post('/sistema/reiniciar-demo', autenticarToken, requerirRol('bibliotecario'), resenasActividadController.reiniciarDatosDemostracion);
 
 // =============================================================================
-// 2. AUTENTICACIÓN
+// 2. AUTENTICACIÓN Y GESTIÓN DE SESIÓN / PERFIL
 // =============================================================================
 router.post('/auth/login', authController.login);
 router.post('/auth/registro', authController.registro);
 router.post('/auth/recuperar-password', authController.recuperarPassword);
+router.post('/auth/restablecer-password', authController.restablecerPassword);
+router.post('/auth/logout', autenticarOpcional, authController.logout);
 router.get('/auth/me', autenticarToken, authController.perfilActual);
+router.put('/auth/perfil', autenticarToken, authController.actualizarPerfil);
+router.put('/auth/cambiar-password', autenticarToken, authController.cambiarPassword);
 
 // =============================================================================
 // 3. LIBROS Y SUS EJEMPLARES / RESEÑAS

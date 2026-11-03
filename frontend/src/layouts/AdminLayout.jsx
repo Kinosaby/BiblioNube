@@ -14,14 +14,17 @@ import {
   X,
   Database,
   GraduationCap,
-  Landmark
+  Landmark,
+  UserCog
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import AccountModal from '../components/AccountModal.jsx';
 
 export default function AdminLayout() {
   const { usuario, estadoSistema, cerrarSesion } = useAuth();
   const navigate = useNavigate();
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [modalCuentaAbierto, setModalCuentaAbierto] = useState(false);
 
   const enlaces = [
     { to: '/admin/dashboard', label: 'Tablero General', icon: LayoutDashboard },
@@ -150,17 +153,27 @@ export default function AdminLayout() {
               {usuario?.matricula} · Bibliotecario
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              cerrarSesion();
-              navigate('/');
-            }}
-            title="Cerrar sesión"
-            className="p-1.5 rounded-sm text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setModalCuentaAbierto(true)}
+              title="Mi cuenta y cambio de contraseña"
+              className="p-1.5 rounded-sm text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <UserCog className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                cerrarSesion();
+                navigate('/');
+              }}
+              title="Cerrar sesión"
+              className="p-1.5 rounded-sm text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -188,9 +201,14 @@ export default function AdminLayout() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-slate-300 bg-slate-100 text-slate-800 text-xs font-mono font-medium">
+            <button
+              type="button"
+              onClick={() => setModalCuentaAbierto(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-mono font-medium transition-colors cursor-pointer"
+            >
+              <UserCog className="w-3.5 h-3.5 text-[#1b2a4a]" />
               {usuario?.matricula}
-            </span>
+            </button>
           </div>
         </header>
 
@@ -198,6 +216,11 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      <AccountModal
+        abierto={modalCuentaAbierto}
+        onCerrar={() => setModalCuentaAbierto(false)}
+      />
     </div>
   );
 }

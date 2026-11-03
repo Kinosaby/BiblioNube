@@ -1,24 +1,34 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation, useSearchParams, Link } from 'react-router-dom';
 import {
   Landmark,
   Lock,
   Mail,
   KeyRound,
   ArrowLeft,
-  CheckCircle2
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  LogOut
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { api } from '../../api/client.js';
 
 export default function LoginPage() {
-  const { iniciarSesion, registrarAlumno } = useAuth();
+  const { usuario, iniciarSesion, registrarAlumno, cerrarSesion } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [modo, setModo] = useState('login'); // 'login' | 'registro' | 'recuperar'
+  const modoParam = searchParams.get('modo');
+  const [modo, setModo] = useState(
+    ['login', 'registro', 'recuperar'].includes(modoParam) ? modoParam : 'login'
+  );
   const [cargando, setCargando] = useState(false);
+  const [mostrarPassword, setMostrarPassword] = useState(false);
 
   // Estado Login
   const [identificador, setIdentificador] = useState('');
@@ -30,12 +40,41 @@ export default function LoginPage() {
     nombre: '',
     apellidos: '',
     correo: '',
-    password: ''
+    password: '',
+    confirmarPassword: ''
   });
 
-  // Estado Recuperación
+  // Estado Recuperación y Restablecimiento de Contraseña (2 pasos reales)
   const [correoRecuperar, setCorreoRecuperar] = useState('');
-  const [respuestaRecuperar, setRespuestaRecuperar] = useState(null);
+  const [matriculaRecuperar, setMatriculaRecuperar] = useState('');
+  const [usuarioVerificado, setUsuarioVerificado] = useState(null);
+  const [nuevaPassword, setNuevaPassword] = useState('');
+  const [confirmarNuevaPassword, setConfirmarNuevaPassword] = useState('');
+  const [mensajeRecuperar, setMensajeRecuperar] = useState('');
+
+  useEffect(() => {
+    if (['login', 'registro', 'recuperar'].includes(modoParam)) {
+      setModo(modoParam);
+    }
+  }, [modoParam]);
+
+  const cambiarModo = (nuevoModo) => {
+    setModo(nuevoModo);
+    setSearchParams({ modo: nuevoModo }, { replace: true });
+    setUsuarioVerificado(null);
+    setMensajeRecuperar('');
+  };
+
+  const resolverRutaPostLogin = (user) => {
+    const origen = location.state?.from?.pathname;
+    if (origen && origen !== '/login' && origen !== '/') {
+      if (origen.startsWith('/admin') && user.rol !== 'bibliotecario') {
+        return '/catalogo';
+      }
+      return origen;
+    }
+    return user.rol === 'bibliotecario' ? '/admin/dashboard' : '/catalogo';
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -43,7 +82,7 @@ export default function LoginPage() {
     try {
       const user = await iniciarSesion({ identificador, password });
       notify(`Bienvenido(a), ${user.nombre} ${user.apellidos}.`, 'success', 'Sesión iniciada');
-      navigate(user.rol === 'bibliotecario' ? '/admin/dashboard' : '/catalogo');
+      navigate(resolverRutaPostLogin(user), { replace: true });
     } catch (err) {
       notify(err.message, 'error', 'Error de autenticación');
     } finally {
@@ -53,11 +92,21 @@ export default function LoginPage() {
 
   const handleRegistro = async (e) => {
     e.preventDefault();
+    if (formRegistro.password !== formRegistro.confirmarPassword) {
+      notify('Las contraseñas ingresadas no coinciden.', 'error', 'Validación');
+      return;
+    }
     setCargando(true);
     try {
-      const user = await registrarAlumno(formRegistro);
-      notify(`Cuenta creada exitosamente para ${user.nombre}.`, 'success', 'Registro completado');
-      navigate('/catalogo');
+      const user = await registrarAlumno({
+        matricula: formRegistro.matricula,
+        nombre: formRegistro.nombre,
+        apellidos: formRegistro.apellidos,
+        correo: formRegistro.correo,
+        password: formRegistro.password
+      });
+      notify(`Cuenta creada exitosamente para ${user.nombre} ${user.apellidos}.`, 'success', 'Registro completado');
+      navigate('/catalogo', { replace: true });
     } catch (err) {
       notify(err.message, 'error', 'Error en el registro');
     } finally {
@@ -65,16 +114,46 @@ export default function LoginPage() {
     }
   };
 
-  const handleRecuperar = async (e) => {
+  const handleVerificarCuentaRecuperar = async (e) => {
     e.preventDefault();
     setCargando(true);
-    setRespuestaRecuperar(null);
+    setMensajeRecuperar('');
     try {
-      const res = await api.auth.recuperarPassword(correoRecuperar);
-      setRespuestaRecuperar(res.mensaje);
-      notify('Solicitud de recuperación procesada.', 'info');
+      const res = await api.auth.recuperarPassword({
+        correo: correoRecuperar,
+        matricula: matriculaRecuperar
+      });
+      setUsuarioVerificado(res.usuario || { correo: correoRecuperar, matricula: matriculaRecuperar });
+      setMensajeRecuperar(res.mensaje);
+      notify('Identidad verificada. Defina su nueva contraseña.', 'info');
     } catch (err) {
-      notify(err.message, 'error');
+      notify(err.message, 'error', 'Verificación fallida');
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  const handleRestablecerPassword = async (e) => {
+    e.preventDefault();
+    if (nuevaPassword !== confirmarNuevaPassword) {
+      notify('La nueva contraseña y su confirmación no coinciden.', 'error');
+      return;
+    }
+    setCargando(true);
+    try {
+      const res = await api.auth.restablecerPassword({
+        correo: correoRecuperar,
+        matricula: matriculaRecuperar,
+        nueva_password: nuevaPassword
+      });
+      notify(res.mensaje, 'success', 'Contraseña restablecida');
+      setIdentificador(correoRecuperar);
+      setPassword('');
+      setNuevaPassword('');
+      setConfirmarNuevaPassword('');
+      cambiarModo('login');
+    } catch (err) {
+      notify(err.message, 'error', 'Error al restablecer');
     } finally {
       setCargando(false);
     }
@@ -119,6 +198,37 @@ export default function LoginPage() {
 
       <div className="flex-1 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
         <div className="max-w-md w-full mx-auto space-y-5">
+          {/* Aviso si ya existe una sesión activa */}
+          {usuario && (
+            <div className="bg-white border border-slate-300 border-l-4 border-l-[#2e5a44] rounded-sm p-4 shadow-2xs flex items-center justify-between gap-3">
+              <div className="text-xs">
+                <p className="font-bold text-slate-900">
+                  Sesión activa: {usuario.nombre} {usuario.apellidos}
+                </p>
+                <p className="text-slate-600 font-mono text-[11px]">
+                  {usuario.matricula} · {usuario.rol === 'bibliotecario' ? 'Bibliotecario' : 'Alumno'}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  to={usuario.rol === 'bibliotecario' ? '/admin/dashboard' : '/catalogo'}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-[#1b2a4a] text-white text-xs font-semibold"
+                >
+                  Continuar
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={cerrarSesion}
+                  title="Cerrar sesión actual"
+                  className="p-1.5 rounded-sm border border-slate-300 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Contenedor Principal Formal */}
           <div className="bg-white rounded-sm border border-slate-300 border-t-4 border-t-[#1b2a4a] shadow-xs overflow-hidden">
             <div className="px-6 py-4 bg-slate-50 border-b border-slate-200">
@@ -134,7 +244,7 @@ export default function LoginPage() {
             <div className="grid grid-cols-3 border-b border-slate-200 bg-slate-100 text-xs font-semibold">
               <button
                 type="button"
-                onClick={() => setModo('login')}
+                onClick={() => cambiarModo('login')}
                 className={`py-2.5 border-r border-slate-200 transition-colors cursor-pointer ${
                   modo === 'login'
                     ? 'bg-white text-[#1b2a4a] border-b-2 border-b-[#1b2a4a]'
@@ -145,7 +255,7 @@ export default function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setModo('registro')}
+                onClick={() => cambiarModo('registro')}
                 className={`py-2.5 border-r border-slate-200 transition-colors cursor-pointer ${
                   modo === 'registro'
                     ? 'bg-white text-[#1b2a4a] border-b-2 border-b-[#1b2a4a]'
@@ -156,7 +266,7 @@ export default function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setModo('recuperar')}
+                onClick={() => cambiarModo('recuperar')}
                 className={`py-2.5 transition-colors cursor-pointer ${
                   modo === 'recuperar'
                     ? 'bg-white text-[#1b2a4a] border-b-2 border-b-[#1b2a4a]'
@@ -179,6 +289,7 @@ export default function LoginPage() {
                       <input
                         type="text"
                         required
+                        autoComplete="username"
                         value={identificador}
                         onChange={(e) => setIdentificador(e.target.value)}
                         placeholder="Correo institucional o matrícula"
@@ -188,19 +299,37 @@ export default function LoginPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                      Contraseña
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+                        Contraseña
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => cambiarModo('recuperar')}
+                        className="text-[11px] font-semibold text-[#1b2a4a] hover:underline cursor-pointer"
+                      >
+                        ¿Olvidó su contraseña?
+                      </button>
+                    </div>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
                       <input
-                        type="password"
+                        type={mostrarPassword ? 'text' : 'password'}
                         required
+                        autoComplete="current-password"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••••••"
-                        className="w-full pl-9 pr-3.5 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
+                        className="w-full pl-9 pr-10 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setMostrarPassword((v) => !v)}
+                        className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        tabIndex={-1}
+                      >
+                        {mostrarPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
 
@@ -211,6 +340,17 @@ export default function LoginPage() {
                   >
                     {cargando ? 'Verificando credenciales...' : 'Ingresar al Sistema'}
                   </button>
+
+                  <div className="pt-3 border-t border-slate-200 text-center text-xs text-slate-600">
+                    ¿Es alumno de nuevo ingreso?{' '}
+                    <button
+                      type="button"
+                      onClick={() => cambiarModo('registro')}
+                      className="font-semibold text-[#1b2a4a] hover:underline cursor-pointer"
+                    >
+                      Registre su cuenta aquí
+                    </button>
+                  </div>
                 </form>
               )}
 
@@ -281,19 +421,39 @@ export default function LoginPage() {
                     />
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Contraseña * (mín. 6 caracteres)
-                    </label>
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={formRegistro.password}
-                      onChange={(e) => setFormRegistro({ ...formRegistro, password: e.target.value })}
-                      placeholder="••••••••"
-                      className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
-                    />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Contraseña * (mín. 6)
+                      </label>
+                      <input
+                        type={mostrarPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={formRegistro.password}
+                        onChange={(e) =>
+                          setFormRegistro({ ...formRegistro, password: e.target.value })
+                        }
+                        placeholder="••••••••"
+                        className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        Confirmar Clave *
+                      </label>
+                      <input
+                        type={mostrarPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={formRegistro.confirmarPassword}
+                        onChange={(e) =>
+                          setFormRegistro({ ...formRegistro, confirmarPassword: e.target.value })
+                        }
+                        placeholder="••••••••"
+                        className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
+                      />
+                    </div>
                   </div>
 
                   <button
@@ -307,44 +467,110 @@ export default function LoginPage() {
               )}
 
               {modo === 'recuperar' && (
-                <form onSubmit={handleRecuperar} className="space-y-4">
+                <div className="space-y-4">
                   <div className="flex items-center gap-2 text-slate-700 bg-slate-50 border border-slate-300 p-3 rounded-sm text-xs">
                     <KeyRound className="w-4 h-4 shrink-0 text-[#1b2a4a]" />
                     <span>
-                      Restablecimiento de credenciales mediante servicio de directorio{' '}
-                      <strong>Supabase Auth</strong>.
+                      Verifique su identidad con su correo institucional y matrícula para definir
+                      una nueva contraseña de acceso.
                     </span>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                      Correo Institucional Registrado
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      value={correoRecuperar}
-                      onChange={(e) => setCorreoRecuperar(e.target.value)}
-                      placeholder="usuario@institucion.edu.mx"
-                      className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
-                    />
-                  </div>
+                  {!usuarioVerificado ? (
+                    <form onSubmit={handleVerificarCuentaRecuperar} className="space-y-3.5">
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                          Correo Institucional Registrado *
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={correoRecuperar}
+                          onChange={(e) => setCorreoRecuperar(e.target.value)}
+                          placeholder="usuario@institucion.edu.mx"
+                          className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
+                        />
+                      </div>
 
-                  <button
-                    type="submit"
-                    disabled={cargando}
-                    className="w-full py-2.5 px-4 rounded-sm bg-[#1b2a4a] hover:bg-[#111c33] text-white font-semibold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer"
-                  >
-                    {cargando ? 'Procesando solicitud...' : 'Solicitar Restablecimiento'}
-                  </button>
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                          Matrícula / Identificador *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={20}
+                          value={matriculaRecuperar}
+                          onChange={(e) => setMatriculaRecuperar(e.target.value.toUpperCase())}
+                          placeholder="Matrícula registrada"
+                          className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#1b2a4a]"
+                        />
+                      </div>
 
-                  {respuestaRecuperar && (
-                    <div className="p-3.5 rounded-sm bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs leading-relaxed flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                      <span>{respuestaRecuperar}</span>
-                    </div>
+                      <button
+                        type="submit"
+                        disabled={cargando}
+                        className="w-full py-2.5 px-4 rounded-sm bg-[#1b2a4a] hover:bg-[#111c33] text-white font-semibold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        {cargando ? 'Verificando expediente...' : 'Verificar Identidad'}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleRestablecerPassword} className="space-y-3.5">
+                      <div className="p-3 rounded-sm bg-emerald-50 border border-emerald-300 text-emerald-950 text-xs flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                        <span>{mensajeRecuperar}</span>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                          Nueva Contraseña * (mín. 6 caracteres)
+                        </label>
+                        <input
+                          type={mostrarPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={nuevaPassword}
+                          onChange={(e) => setNuevaPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                          Confirmar Nueva Contraseña *
+                        </label>
+                        <input
+                          type={mostrarPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={confirmarNuevaPassword}
+                          onChange={(e) => setConfirmarNuevaPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setUsuarioVerificado(null)}
+                          className="px-3.5 py-2.5 rounded-sm border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                          Atrás
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={cargando}
+                          className="flex-1 py-2.5 px-4 rounded-sm bg-[#1b2a4a] hover:bg-[#111c33] text-white font-semibold text-xs uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          {cargando ? 'Guardando...' : 'Guardar Nueva Contraseña'}
+                        </button>
+                      </div>
+                    </form>
                   )}
-                </form>
+                </div>
               )}
             </div>
           </div>

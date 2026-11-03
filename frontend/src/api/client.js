@@ -59,10 +59,29 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(datos)
       }),
-    recuperarPassword: (correo) =>
+    recuperarPassword: (datos) =>
       apiRequest('/auth/recuperar-password', {
         method: 'POST',
-        body: JSON.stringify({ correo })
+        body: JSON.stringify(typeof datos === 'string' ? { correo: datos } : datos)
+      }),
+    restablecerPassword: (datos) =>
+      apiRequest('/auth/restablecer-password', {
+        method: 'POST',
+        body: JSON.stringify(datos)
+      }),
+    actualizarPerfil: (datos) =>
+      apiRequest('/auth/perfil', {
+        method: 'PUT',
+        body: JSON.stringify(datos)
+      }),
+    cambiarPassword: (datos) =>
+      apiRequest('/auth/cambiar-password', {
+        method: 'PUT',
+        body: JSON.stringify(datos)
+      }),
+    logout: () =>
+      apiRequest('/auth/logout', {
+        method: 'POST'
       }),
     me: () => apiRequest('/auth/me')
   },

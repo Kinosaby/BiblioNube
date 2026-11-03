@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { createClient } from '@supabase/supabase-js';
 import { env } from './env.js';
 
@@ -8,9 +9,39 @@ let estadoSupabase = {
   configurado: false,
   conectado: false,
   estado: 'no_configurado', // 'no_configurado' | 'conectado' | 'error_conexion'
-  mensaje: 'Credenciales SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY pendientes de configurar en .env. Operando con repositorio de demostración.',
+  mensaje:
+    'Credenciales SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY pendientes de configurar en .env. Operando con almacén local.',
   ultima_verificacion: null
 };
+
+async function asegurarAdminInicialSupabase(client) {
+  try {
+    const { count, error } = await client
+      .from('usuarios')
+      .select('id', { count: 'exact', head: true })
+      .eq('rol', 'bibliotecario');
+
+    if (!error && (count === 0 || count === null)) {
+      const password_hash = bcrypt.hashSync('Biblio2026!', 10);
+      await client.from('usuarios').upsert(
+        [
+          {
+            matricula: 'ADMIN-001',
+            nombre: 'Administrador',
+            apellidos: 'Bibliotecario',
+            correo: 'admin@biblionube.edu.mx',
+            rol: 'bibliotecario',
+            activo: true,
+            password_hash
+          }
+        ],
+        { onConflict: 'matricula' }
+      );
+    }
+  } catch {
+    // Continuar sin interrumpir el arranque si la tabla aún no permite inserción
+  }
+}
 
 export async function inicializarSupabase() {
   estadoSupabase.ultima_verificacion = new Date().toISOString();
@@ -20,7 +51,7 @@ export async function inicializarSupabase() {
     estadoSupabase.conectado = false;
     estadoSupabase.estado = 'no_configurado';
     estadoSupabase.mensaje =
-      'Credenciales de Supabase no configuradas en .env. Usando repositorio relacional de demostración.';
+      'Credenciales de Supabase no configuradas en .env. Usando almacén relacional local.';
     return estadoSupabase;
   }
 
@@ -46,8 +77,8 @@ export async function inicializarSupabase() {
       supabasePublic = supabaseAdmin;
     }
 
-    // Prueba real de conectividad contra la tabla categorias
-    const { error } = await supabaseAdmin.from('categorias').select('id').limit(1);
+    // Prueba real de conectividad contra la tabla usuarios
+    const { error } = await supabaseAdmin.from('usuarios').select('id').limit(1);
 
     if (error) {
       estadoSupabase.conectado = false;
@@ -55,6 +86,8 @@ export async function inicializarSupabase() {
       estadoSupabase.mensaje = `Error al verificar tablas en Supabase PostgreSQL: ${error.message}`;
       return estadoSupabase;
     }
+
+    await asegurarAdminInicialSupabase(supabaseAdmin);
 
     estadoSupabase.conectado = true;
     estadoSupabase.estado = 'conectado';

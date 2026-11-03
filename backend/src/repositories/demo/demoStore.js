@@ -1,6 +1,60 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { generarDatosInicialesDemo } from './seedData.js';
 
-let store = generarDatosInicialesDemo();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DATA_DIR = path.resolve(__dirname, '../../../data');
+const STORE_FILE = path.join(DATA_DIR, 'localStore.json');
+
+const esEntornoPruebas = () =>
+  Boolean(process.env.NODE_TEST_CONTEXT) || process.env.NODE_ENV === 'test';
+
+function cargarStoreDesdeDisco() {
+  const base = generarDatosInicialesDemo();
+  if (esEntornoPruebas()) {
+    return base;
+  }
+
+  try {
+    if (fs.existsSync(STORE_FILE)) {
+      const contenido = fs.readFileSync(STORE_FILE, 'utf8');
+      const parseado = JSON.parse(contenido);
+      if (parseado && Array.isArray(parseado.usuarios)) {
+        // Garantizar que siempre exista al menos un bibliotecario activo
+        const tieneAdmin = parseado.usuarios.some(
+          (u) => u.rol === 'bibliotecario' && u.activo
+        );
+        if (!tieneAdmin && base.usuarios.length > 0) {
+          parseado.usuarios.unshift(base.usuarios[0]);
+        }
+        return {
+          ...base,
+          ...parseado
+        };
+      }
+    }
+  } catch {
+    // Si el archivo no existe o está corrupto, iniciar con base limpia
+  }
+
+  return base;
+}
+
+let store = cargarStoreDesdeDisco();
+
+export function persistirDemoStore() {
+  if (esEntornoPruebas()) return;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+  } catch {
+    // Ignorar errores de escritura en entornos de solo lectura
+  }
+}
 
 export function getDemoStore() {
   return store;
@@ -8,6 +62,7 @@ export function getDemoStore() {
 
 export function reiniciarDemoStore() {
   store = generarDatosInicialesDemo();
+  persistirDemoStore();
   return store;
 }
 

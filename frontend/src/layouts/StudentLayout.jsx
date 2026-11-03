@@ -1,17 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import {
   Landmark,
   BookOpen,
   Clock,
   LogOut,
-  ShieldCheck
+  ShieldCheck,
+  UserCog
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import AccountModal from '../components/AccountModal.jsx';
 
 export default function StudentLayout() {
   const { usuario, cerrarSesion } = useAuth();
   const navigate = useNavigate();
+  const [modalCuentaAbierto, setModalCuentaAbierto] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#f4f5f7] flex flex-col">
@@ -89,8 +92,8 @@ export default function StudentLayout() {
 
           <div className="flex items-center gap-3">
             {usuario ? (
-              <div className="flex items-center gap-3 pl-3 border-l border-slate-700">
-                <div className="text-right hidden sm:block">
+              <div className="flex items-center gap-2 pl-3 border-l border-slate-700">
+                <div className="text-right hidden sm:block mr-1">
                   <p className="text-xs font-semibold text-white leading-tight">
                     {usuario.nombre} {usuario.apellidos}
                   </p>
@@ -98,6 +101,14 @@ export default function StudentLayout() {
                     {usuario.matricula} · {usuario.rol === 'bibliotecario' ? 'Bibliotecario' : 'Alumno'}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setModalCuentaAbierto(true)}
+                  title="Mi cuenta y cambio de contraseña"
+                  className="p-1.5 rounded-sm text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                >
+                  <UserCog className="w-4 h-4" />
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -111,12 +122,20 @@ export default function StudentLayout() {
                 </button>
               </div>
             ) : (
-              <Link
-                to="/login"
-                className="px-4 py-1.5 rounded-sm bg-[#b48a3e] hover:bg-[#9a7430] text-white text-xs font-semibold uppercase tracking-wider transition-colors"
-              >
-                Iniciar Sesión
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/login?modo=registro"
+                  className="hidden sm:inline-block px-3.5 py-1.5 rounded-sm border border-slate-500 hover:bg-white/10 text-slate-200 text-xs font-semibold uppercase tracking-wider transition-colors"
+                >
+                  Registrarse
+                </Link>
+                <Link
+                  to="/login"
+                  className="px-4 py-1.5 rounded-sm bg-[#b48a3e] hover:bg-[#9a7430] text-white text-xs font-semibold uppercase tracking-wider transition-colors"
+                >
+                  Iniciar Sesión
+                </Link>
+              </div>
             )}
           </div>
         </div>
@@ -163,6 +182,11 @@ export default function StudentLayout() {
           </span>
         </div>
       </footer>
+
+      <AccountModal
+        abierto={modalCuentaAbierto}
+        onCerrar={() => setModalCuentaAbierto(false)}
+      />
     </div>
   );
 }
