@@ -18,6 +18,17 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const handleSesionExpirada = () => {
+      guardarToken('');
+      setUsuario(null);
+    };
+    window.addEventListener('biblionube:sesion-expirada', handleSesionExpirada);
+    return () => {
+      window.removeEventListener('biblionube:sesion-expirada', handleSesionExpirada);
+    };
+  }, []);
+
+  useEffect(() => {
     async function inicializar() {
       await refrescarEstadoSistema();
       const token = obtenerTokenGuardado();
@@ -28,8 +39,10 @@ export function AuthProvider({ children }) {
       try {
         const res = await api.auth.me();
         setUsuario(res.usuario);
-      } catch {
-        guardarToken('');
+      } catch (err) {
+        if (err.status === 401 || err.status === 403) {
+          guardarToken('');
+        }
         setUsuario(null);
       } finally {
         setCargandoAuth(false);

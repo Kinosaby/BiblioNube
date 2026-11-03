@@ -9,10 +9,12 @@ import {
   Filter
 } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import BookCoverPlaceholder from '../../components/BookCoverPlaceholder.jsx';
 
 export default function CatalogPage() {
+  const { usuario } = useAuth();
   const { notify } = useToast();
   const [libros, setLibros] = useState([]);
   const [categorias, setCategorias] = useState([]);
@@ -21,24 +23,42 @@ export default function CatalogPage() {
   const [termino, setTermino] = useState('');
   const [categoriaActiva, setCategoriaActiva] = useState('');
   const [soloDisponibles, setSoloDisponibles] = useState(false);
+  const [pagina, setPagina] = useState(1);
+  const [paginacion, setPaginacion] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
 
   const cargarCatalogo = useCallback(
-    async (queryTexto = termino, catId = categoriaActiva, disp = soloDisponibles) => {
+    async (
+      queryTexto = termino,
+      catId = categoriaActiva,
+      disp = soloDisponibles,
+      pag = pagina
+    ) => {
       setCargando(true);
       try {
         const res = await api.libros.listar({
           q: queryTexto,
           categoria_id: catId,
-          disponible: disp ? 'true' : ''
+          disponible: disp ? 'true' : '',
+          page: pag
         });
         setLibros(res.datos || []);
+        if (res.paginacion) {
+          setPaginacion(res.paginacion);
+        } else {
+          setPaginacion({
+            total: (res.datos || []).length,
+            page: 1,
+            limit: 20,
+            totalPages: 1
+          });
+        }
       } catch (err) {
         notify(err.message, 'error');
       } finally {
         setCargando(false);
       }
     },
-    [termino, categoriaActiva, soloDisponibles, notify]
+    [termino, categoriaActiva, soloDisponibles, pagina, notify]
   );
 
   useEffect(() => {
@@ -46,13 +66,14 @@ export default function CatalogPage() {
   }, []);
 
   useEffect(() => {
-    cargarCatalogo();
-  }, [categoriaActiva, soloDisponibles]); // eslint-disable-line react-hooks/exhaustive-deps
+    cargarCatalogo(termino, categoriaActiva, soloDisponibles, pagina);
+  }, [categoriaActiva, soloDisponibles, pagina]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleBuscarSubmit = async (e) => {
     e.preventDefault();
-    await cargarCatalogo(termino, categoriaActiva, soloDisponibles);
-    if (termino.trim()) {
+    setPagina(1);
+    await cargarCatalogo(termino, categoriaActiva, soloDisponibles, 1);
+    if (usuario && termino.trim()) {
       api.actividad
         .registrar('busqueda', { termino: termino.trim() })
         .catch(() => {});
@@ -76,7 +97,7 @@ export default function CatalogPage() {
             </p>
           </div>
           <div className="text-xs font-mono text-slate-600 bg-slate-100 px-3 py-1.5 rounded-sm border border-slate-300">
-            Registros localizados: <strong>{libros.length}</strong>
+            Registros localizados: <strong>{paginacion.total ?? libros.length}</strong>
           </div>
         </div>
 
@@ -108,7 +129,10 @@ export default function CatalogPage() {
             </span>
             <button
               type="button"
-              onClick={() => setCategoriaActiva('')}
+              onClick={() => {
+                setCategoriaActiva('');
+                setPagina(1);
+              }}
               className={`px-3 py-1 rounded-sm text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer ${
                 categoriaActiva === ''
                   ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white font-semibold'
@@ -121,7 +145,10 @@ export default function CatalogPage() {
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setCategoriaActiva(String(c.id))}
+                onClick={() => {
+                  setCategoriaActiva(String(c.id));
+                  setPagina(1);
+                }}
                 className={`px-3 py-1 rounded-sm text-xs font-medium whitespace-nowrap border transition-colors cursor-pointer ${
                   String(categoriaActiva) === String(c.id)
                     ? 'bg-[#1b2a4a] border-[#1b2a4a] text-white font-semibold'
@@ -137,7 +164,10 @@ export default function CatalogPage() {
             <input
               type="checkbox"
               checked={soloDisponibles}
-              onChange={(e) => setSoloDisponibles(e.target.checked)}
+              onChange={(e) => {
+                setSoloDisponibles(e.target.checked);
+                setPagina(1);
+              }}
               className="w-3.5 h-3.5 rounded-xs text-[#1b2a4a]"
             />
             Mostrar únicamente obras con ejemplares disponibles
@@ -205,10 +235,15 @@ export default function CatalogPage() {
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
                       {libro.ejemplares_disponibles} de {libro.total_ejemplares} disp.
                     </span>
+                  ) : libro.total_ejemplares === 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                      <XCircle className="w-3.5 h-3.5" />
+                      Sin ejemplares
+                    </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-800">
                       <XCircle className="w-3.5 h-3.5" />
-                      En préstamo ({libro.total_ejemplares})
+                      En préstamo ({libro.ejemplares_prestados || libro.total_ejemplares})
                     </span>
                   )}
                   <span className="text-xs font-semibold text-[#1b2a4a] group-hover:underline">
@@ -218,6 +253,32 @@ export default function CatalogPage() {
               </Link>
             );
           })}
+        </div>
+      )}
+
+      {paginacion.totalPages > 1 && (
+        <div className="bg-white rounded-sm border border-slate-300 px-4 py-3 flex items-center justify-between text-xs shadow-2xs">
+          <span className="text-slate-600 font-mono">
+            Página <strong>{paginacion.page}</strong> de <strong>{paginacion.totalPages}</strong>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={paginacion.page <= 1}
+              onClick={() => setPagina((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-sm border border-slate-300 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-100 cursor-pointer"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              disabled={paginacion.page >= paginacion.totalPages}
+              onClick={() => setPagina((p) => Math.min(paginacion.totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-sm border border-slate-300 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-100 cursor-pointer"
+            >
+              Siguiente
+            </button>
+          </div>
         </div>
       )}
     </div>

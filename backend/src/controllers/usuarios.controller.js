@@ -31,8 +31,27 @@ export const usuariosController = {
 
   async actualizar(req, res, next) {
     try {
+      const targetId = Number(req.params.id);
       const validado = validarUsuarioPayload(req.body, true);
-      const actualizado = await getRelationalRepo().actualizarUsuario(req.params.id, validado);
+
+      if (targetId === Number(req.usuario?.id)) {
+        if (validado.activo === false) {
+          throw new AppError(
+            'No puede desactivar su propia cuenta de bibliotecario en sesión.',
+            400,
+            'OPERACION_NO_PERMITIDA'
+          );
+        }
+        if (validado.rol && validado.rol !== 'bibliotecario') {
+          throw new AppError(
+            'No puede revocar su propio rol de bibliotecario en sesión.',
+            400,
+            'OPERACION_NO_PERMITIDA'
+          );
+        }
+      }
+
+      const actualizado = await getRelationalRepo().actualizarUsuario(targetId, validado);
       res.status(200).json({
         ok: true,
         mensaje: 'Datos del usuario actualizados correctamente.',
@@ -46,6 +65,9 @@ export const usuariosController = {
   async listarPrestamosDeUsuario(req, res, next) {
     try {
       const targetUserId = Number(req.params.id);
+      if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+        throw new AppError('Identificador de usuario inválido.', 400, 'ID_INVALIDO');
+      }
       if (
         req.usuario.rol !== 'bibliotecario' &&
         Number(req.usuario.id) !== targetUserId

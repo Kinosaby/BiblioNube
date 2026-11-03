@@ -63,11 +63,34 @@ async function asegurarColeccionesEIndices(db) {
     await db.createCollection('actividad', { validator: esquemaActividad });
   }
 
-  await db.collection('resenas').createIndex({ libro_id: 1, creado_en: -1 });
-  await db.collection('resenas').createIndex({ usuario_id: 1 });
-  await db.collection('actividad').createIndex({ tipo: 1, creado_en: -1 });
-  await db.collection('actividad').createIndex({ 'detalle.libro_id': 1 });
-  await db.collection('actividad').createIndex({ 'detalle.termino': 1 });
+  await db.collection('resenas').createIndex(
+    { libro_id: 1, creado_en: -1 },
+    { name: 'idx_resenas_libro_fecha' }
+  );
+  await db.collection('resenas').createIndex(
+    { usuario_id: 1 },
+    { name: 'idx_resenas_usuario' }
+  );
+  await db.collection('resenas').createIndex(
+    { calificacion: -1 },
+    { name: 'idx_resenas_calificacion' }
+  );
+  await db.collection('actividad').createIndex(
+    { tipo: 1, creado_en: -1 },
+    { name: 'idx_actividad_tipo_fecha' }
+  );
+  await db.collection('actividad').createIndex(
+    { 'detalle.libro_id': 1 },
+    { name: 'idx_actividad_detalle_libro' }
+  );
+  await db.collection('actividad').createIndex(
+    { 'detalle.termino': 1 },
+    { name: 'idx_actividad_detalle_termino' }
+  );
+  await db.collection('actividad').createIndex(
+    { usuario_id: 1, creado_en: -1 },
+    { name: 'idx_actividad_usuario_fecha' }
+  );
 }
 
 export async function inicializarMongoDB() {
@@ -98,10 +121,30 @@ export async function inicializarMongoDB() {
     estadoMongo.mensaje = `Conectado exitosamente a MongoDB Atlas (Base: ${env.MONGODB_DB_NAME}).`;
     return estadoMongo;
   } catch (err) {
+    try {
+      await mongoClient?.close();
+    } catch {
+      // Ignorar error al cerrar cliente fallido
+    }
+    mongoClient = null;
+    mongoDb = null;
     estadoMongo.conectado = false;
     estadoMongo.estado = 'error_conexion';
     estadoMongo.mensaje = `Error al conectar con MongoDB Atlas: ${err.message}`;
     return estadoMongo;
+  }
+}
+
+export async function cerrarMongoDB() {
+  if (mongoClient) {
+    try {
+      await mongoClient.close();
+    } catch {
+      // Ignorar errores al cerrar conexión
+    }
+    mongoClient = null;
+    mongoDb = null;
+    estadoMongo.conectado = false;
   }
 }
 

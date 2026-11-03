@@ -15,7 +15,7 @@ export function guardarToken(token) {
 export async function apiRequest(endpoint, options = {}) {
   const token = obtenerTokenGuardado();
   const headers = {
-    'Content-Type': 'application/json',
+    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(options.headers || {})
   };
@@ -33,6 +33,15 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   if (!response.ok || payload?.ok === false) {
+    if (
+      endpoint !== '/auth/login' &&
+      (response.status === 401 || payload?.codigo === 'CUENTA_INACTIVA')
+    ) {
+      guardarToken('');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('biblionube:sesion-expirada'));
+      }
+    }
     const error = new Error(payload?.mensaje || `Error HTTP ${response.status}`);
     error.status = response.status;
     error.codigo = payload?.codigo || 'ERROR_API';

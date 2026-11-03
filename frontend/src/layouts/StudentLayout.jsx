@@ -165,6 +165,20 @@ export default function StudentLayout() {
               Mis Préstamos
             </NavLink>
           )}
+          {usuario?.rol === 'bibliotecario' && (
+            <NavLink
+              to="/admin/dashboard"
+              className={({ isActive }) =>
+                `flex-1 text-center py-1.5 rounded-sm text-xs font-semibold ${
+                  isActive
+                    ? 'bg-[#1b2a4a] text-[#e2c785] border border-slate-600'
+                    : 'text-[#e2c785]'
+                }`
+              }
+            >
+              Panel Admin
+            </NavLink>
+          )}
         </div>
       </header>
 

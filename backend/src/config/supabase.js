@@ -37,6 +37,21 @@ async function asegurarAdminInicialSupabase(client) {
         ],
         { onConflict: 'matricula' }
       );
+      return;
+    }
+
+    const { data: adminInicial } = await client
+      .from('usuarios')
+      .select('id, password_hash')
+      .eq('matricula', 'ADMIN-001')
+      .maybeSingle();
+
+    if (adminInicial && !adminInicial.password_hash) {
+      const password_hash = bcrypt.hashSync('Biblio2026!', 10);
+      await client
+        .from('usuarios')
+        .update({ password_hash })
+        .eq('id', adminInicial.id);
     }
   } catch {
     // Continuar sin interrumpir el arranque si la tabla aún no permite inserción

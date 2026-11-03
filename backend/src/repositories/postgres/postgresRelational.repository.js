@@ -15,12 +15,13 @@ export const postgresRelationalRepository = {
     const supabase = getSupabaseClient();
     const limpio = String(identificador || '').trim();
     if (!limpio) return null;
+    const patron = limpio.replace(/[\\%_]/g, '\\$&');
 
     // Buscar primero por correo electrónico (case-insensitive)
     const { data: porCorreo, error: errCorreo } = await supabase
       .from('usuarios')
       .select('*')
-      .ilike('correo', limpio)
+      .ilike('correo', patron)
       .limit(1)
       .maybeSingle();
 
@@ -31,7 +32,7 @@ export const postgresRelationalRepository = {
     const { data: porMatricula, error: errMatricula } = await supabase
       .from('usuarios')
       .select('*')
-      .ilike('matricula', limpio)
+      .ilike('matricula', patron)
       .limit(1)
       .maybeSingle();
 
@@ -153,6 +154,9 @@ export const postgresRelationalRepository = {
       .single();
 
     if (error) {
+      if (error.code === 'PGRST116') {
+        throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+      }
       if (error.code === '23505') {
         throw new AppError('La matrícula o el correo ya pertenecen a otro usuario.', 409, 'DUPLICADO_USUARIO');
       }
@@ -211,12 +215,21 @@ export const postgresRelationalRepository = {
       .single();
 
     if (error) {
+      if (error.code === 'PGRST116') {
+        throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+      }
       if (error.code === '23505') {
         throw new AppError(`Ya existe otra categoría con el nombre "${nombre}".`, 409, 'DUPLICADO_CATEGORIA');
       }
       throw new AppError(error.message, 400, 'DB_ERROR');
     }
-    return data;
+
+    const { count } = await supabase
+      .from('libros')
+      .select('id', { count: 'exact', head: true })
+      .eq('categoria_id', Number(id));
+
+    return { ...data, total_libros: count || 0 };
   },
 
   async eliminarCategoria(id) {
@@ -234,8 +247,15 @@ export const postgresRelationalRepository = {
       );
     }
 
-    const { error } = await supabase.from('categorias').delete().eq('id', Number(id));
+    const { data, error } = await supabase
+      .from('categorias')
+      .delete()
+      .eq('id', Number(id))
+      .select('id');
     if (error) throw new AppError(error.message, 400, 'DB_ERROR');
+    if (!data || data.length === 0) {
+      throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+    }
     return true;
   },
 
@@ -288,12 +308,21 @@ export const postgresRelationalRepository = {
       .single();
 
     if (error) {
+      if (error.code === 'PGRST116') {
+        throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+      }
       if (error.code === '23505') {
         throw new AppError(`Ya existe otro autor con el nombre "${nombre}".`, 409, 'DUPLICADO_AUTOR');
       }
       throw new AppError(error.message, 400, 'DB_ERROR');
     }
-    return data;
+
+    const { count } = await supabase
+      .from('libros_autores')
+      .select('libro_id', { count: 'exact', head: true })
+      .eq('autor_id', Number(id));
+
+    return { ...data, total_libros: count || 0 };
   },
 
   async eliminarAutor(id) {
@@ -311,8 +340,15 @@ export const postgresRelationalRepository = {
       );
     }
 
-    const { error } = await supabase.from('autores').delete().eq('id', Number(id));
+    const { data, error } = await supabase
+      .from('autores')
+      .delete()
+      .eq('id', Number(id))
+      .select('id');
     if (error) throw new AppError(error.message, 400, 'DB_ERROR');
+    if (!data || data.length === 0) {
+      throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+    }
     return true;
   },
 
@@ -407,6 +443,29 @@ export const postgresRelationalRepository = {
 
   async crearLibro(datos) {
     const supabase = getSupabaseClient();
+
+    const { data: catExiste } = await supabase
+      .from('categorias')
+      .select('id')
+      .eq('id', Number(datos.categoria_id))
+      .maybeSingle();
+    if (!catExiste) {
+      throw new AppError('La categoría seleccionada no existe.', 400, 'CATEGORIA_NO_EXISTE');
+    }
+
+    if (Array.isArray(datos.autores_ids) && datos.autores_ids.length > 0) {
+      const { data: autoresEncontrados } = await supabase
+        .from('autores')
+        .select('id')
+        .in('id', datos.autores_ids.map(Number));
+      const setAutores = new Set((autoresEncontrados || []).map((a) => Number(a.id)));
+      for (const autorId of datos.autores_ids) {
+        if (!setAutores.has(Number(autorId))) {
+          throw new AppError(`El autor con ID ${autorId} no existe.`, 400, 'AUTOR_NO_EXISTE');
+        }
+      }
+    }
+
     const { data: nuevoLibro, error } = await supabase
       .from('libros')
       .insert([
@@ -434,7 +493,10 @@ export const postgresRelationalRepository = {
         autor_id: Number(autor_id)
       }));
       const { error: errAut } = await supabase.from('libros_autores').insert(filasAutores);
-      if (errAut) throw new AppError(errAut.message, 400, 'DB_ERROR');
+      if (errAut) {
+        await supabase.from('libros').delete().eq('id', nuevoLibro.id);
+        throw new AppError(errAut.message, 400, 'DB_ERROR');
+      }
     }
 
     return this.obtenerLibroPorId(nuevoLibro.id);
@@ -442,6 +504,40 @@ export const postgresRelationalRepository = {
 
   async actualizarLibro(id, datos) {
     const supabase = getSupabaseClient();
+
+    const { data: libroActual } = await supabase
+      .from('libros')
+      .select('id')
+      .eq('id', Number(id))
+      .maybeSingle();
+    if (!libroActual) {
+      throw new AppError('Libro no encontrado.', 404, 'NO_ENCONTRADO');
+    }
+
+    if (datos.categoria_id !== undefined) {
+      const { data: catExiste } = await supabase
+        .from('categorias')
+        .select('id')
+        .eq('id', Number(datos.categoria_id))
+        .maybeSingle();
+      if (!catExiste) {
+        throw new AppError('La categoría seleccionada no existe.', 400, 'CATEGORIA_NO_EXISTE');
+      }
+    }
+
+    if (Array.isArray(datos.autores_ids) && datos.autores_ids.length > 0) {
+      const { data: autoresEncontrados } = await supabase
+        .from('autores')
+        .select('id')
+        .in('id', datos.autores_ids.map(Number));
+      const setAutores = new Set((autoresEncontrados || []).map((a) => Number(a.id)));
+      for (const autorId of datos.autores_ids) {
+        if (!setAutores.has(Number(autorId))) {
+          throw new AppError(`El autor con ID ${autorId} no existe.`, 400, 'AUTOR_NO_EXISTE');
+        }
+      }
+    }
+
     const payload = {};
     if (datos.isbn !== undefined) payload.isbn = datos.isbn;
     if (datos.titulo !== undefined) payload.titulo = datos.titulo;
@@ -449,21 +545,29 @@ export const postgresRelationalRepository = {
     if (datos.anio_publicacion !== undefined) payload.anio_publicacion = datos.anio_publicacion;
     if (datos.categoria_id !== undefined) payload.categoria_id = Number(datos.categoria_id);
 
-    const { error } = await supabase.from('libros').update(payload).eq('id', Number(id));
-    if (error) {
-      if (error.code === '23505') {
-        throw new AppError(`Ya existe otro libro con el ISBN ${datos.isbn}.`, 409, 'DUPLICADO_ISBN');
+    if (Object.keys(payload).length > 0) {
+      const { error } = await supabase.from('libros').update(payload).eq('id', Number(id));
+      if (error) {
+        if (error.code === '23505') {
+          throw new AppError(`Ya existe otro libro con el ISBN ${datos.isbn}.`, 409, 'DUPLICADO_ISBN');
+        }
+        throw new AppError(error.message, 400, 'DB_ERROR');
       }
-      throw new AppError(error.message, 400, 'DB_ERROR');
     }
 
     if (Array.isArray(datos.autores_ids) && datos.autores_ids.length > 0) {
-      await supabase.from('libros_autores').delete().eq('libro_id', Number(id));
+      const { error: errDel } = await supabase
+        .from('libros_autores')
+        .delete()
+        .eq('libro_id', Number(id));
+      if (errDel) throw new AppError(errDel.message, 400, 'DB_ERROR');
+
       const filas = datos.autores_ids.map((autor_id) => ({
         libro_id: Number(id),
         autor_id: Number(autor_id)
       }));
-      await supabase.from('libros_autores').insert(filas);
+      const { error: errIns } = await supabase.from('libros_autores').insert(filas);
+      if (errIns) throw new AppError(errIns.message, 400, 'DB_ERROR');
     }
 
     return this.obtenerLibroPorId(id);
@@ -484,38 +588,72 @@ export const postgresRelationalRepository = {
       );
     }
 
-    const { error } = await supabase.from('libros').delete().eq('id', Number(id));
+    const { data, error } = await supabase
+      .from('libros')
+      .delete()
+      .eq('id', Number(id))
+      .select('id');
     if (error) throw new AppError(error.message, 400, 'DB_ERROR');
+    if (!data || data.length === 0) {
+      throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+    }
     return true;
   },
 
   // ---------------- EJEMPLARES ----------------
   async listarEjemplaresPorLibro(libroId) {
     const supabase = getSupabaseClient();
-    const { data: ejemplares, error } = await supabase
-      .from('ejemplares')
-      .select('*')
-      .eq('libro_id', Number(libroId))
-      .order('id', { ascending: true });
+    const { data: libro } = await supabase
+      .from('libros')
+      .select('id, titulo')
+      .eq('id', Number(libroId))
+      .maybeSingle();
+
+    if (!libro) {
+      throw new AppError('Libro no encontrado.', 404, 'NO_ENCONTRADO');
+    }
+
+    const [{ data: ejemplares, error }, prestamosActivos] = await Promise.all([
+      supabase
+        .from('ejemplares')
+        .select('*')
+        .eq('libro_id', Number(libroId))
+        .order('id', { ascending: true }),
+      this.listarPrestamos({ estado: 'activo' })
+    ]);
 
     if (error) throw new AppError(error.message, 500, 'DB_ERROR');
-    return ejemplares || [];
+
+    const mapPrestamoActivo = Object.fromEntries(
+      (prestamosActivos || []).map((p) => [Number(p.ejemplar_id), p])
+    );
+
+    return (ejemplares || []).map((e) => ({
+      ...e,
+      libro_titulo: libro.titulo,
+      prestamo_activo: mapPrestamoActivo[Number(e.id)] || null
+    }));
   },
 
   async listarTodosEjemplares(filtros = {}) {
     const supabase = getSupabaseClient();
-    const [{ data: ejemplares, error }, { data: libros }] = await Promise.all([
+    const [{ data: ejemplares, error }, { data: libros }, prestamosActivos] = await Promise.all([
       supabase.from('ejemplares').select('*').order('id', { ascending: true }),
-      supabase.from('libros').select('id, titulo, isbn')
+      supabase.from('libros').select('id, titulo, isbn'),
+      this.listarPrestamos({ estado: 'activo' })
     ]);
 
     if (error) throw new AppError(error.message, 500, 'DB_ERROR');
     const mapLibros = Object.fromEntries((libros || []).map((l) => [Number(l.id), l]));
+    const mapPrestamoActivo = Object.fromEntries(
+      (prestamosActivos || []).map((p) => [Number(p.ejemplar_id), p])
+    );
 
     let lista = (ejemplares || []).map((e) => ({
       ...e,
       libro_titulo: mapLibros[Number(e.libro_id)]?.titulo || 'Desconocido',
-      libro_isbn: mapLibros[Number(e.libro_id)]?.isbn || null
+      libro_isbn: mapLibros[Number(e.libro_id)]?.isbn || null,
+      prestamo_activo: mapPrestamoActivo[Number(e.id)] || null
     }));
 
     if (filtros.libro_id) lista = lista.filter((e) => Number(e.libro_id) === Number(filtros.libro_id));
@@ -534,6 +672,16 @@ export const postgresRelationalRepository = {
 
   async crearEjemplar(datos) {
     const supabase = getSupabaseClient();
+    const { data: libro } = await supabase
+      .from('libros')
+      .select('id, titulo')
+      .eq('id', Number(datos.libro_id))
+      .maybeSingle();
+
+    if (!libro) {
+      throw new AppError('El libro asociado no existe.', 404, 'LIBRO_NO_EXISTE');
+    }
+
     const { data, error } = await supabase
       .from('ejemplares')
       .insert([
@@ -557,11 +705,40 @@ export const postgresRelationalRepository = {
       throw new AppError(error.message, 400, 'DB_ERROR');
     }
 
-    return data;
+    return {
+      ...data,
+      libro_titulo: libro.titulo
+    };
   },
 
   async actualizarEjemplar(id, datos) {
     const supabase = getSupabaseClient();
+    const { data: actual } = await supabase
+      .from('ejemplares')
+      .select('*')
+      .eq('id', Number(id))
+      .maybeSingle();
+
+    if (!actual) {
+      throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+    }
+
+    if (datos.estado && datos.estado !== 'prestado') {
+      const { count: prestamosActivos } = await supabase
+        .from('prestamos')
+        .select('id', { count: 'exact', head: true })
+        .eq('ejemplar_id', Number(id))
+        .eq('estado', 'activo');
+
+      if (prestamosActivos > 0) {
+        throw new AppError(
+          'No se puede cambiar manualmente el estado de un ejemplar que tiene un préstamo activo. Registre primero su devolución.',
+          409,
+          'EJEMPLAR_EN_PRESTAMO_ACTIVO'
+        );
+      }
+    }
+
     const payload = {};
     if (datos.codigo_inventario) payload.codigo_inventario = datos.codigo_inventario.toUpperCase();
     if (datos.estado) payload.estado = datos.estado;
@@ -573,7 +750,19 @@ export const postgresRelationalRepository = {
       .select('*')
       .single();
 
-    if (error) throw new AppError(error.message, 400, 'DB_ERROR');
+    if (error) {
+      if (error.code === 'PGRST116') {
+        throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+      }
+      if (error.code === '23505') {
+        throw new AppError(
+          `El código de inventario "${datos.codigo_inventario}" ya existe.`,
+          409,
+          'DUPLICADO_CODIGO_INVENTARIO'
+        );
+      }
+      throw new AppError(error.message, 400, 'DB_ERROR');
+    }
     return data;
   },
 
@@ -592,8 +781,15 @@ export const postgresRelationalRepository = {
       );
     }
 
-    const { error } = await supabase.from('ejemplares').delete().eq('id', Number(id));
+    const { data, error } = await supabase
+      .from('ejemplares')
+      .delete()
+      .eq('id', Number(id))
+      .select('id');
     if (error) throw new AppError(error.message, 400, 'DB_ERROR');
+    if (!data || data.length === 0) {
+      throw new AppError('Registro no encontrado.', 404, 'NO_ENCONTRADO');
+    }
     return true;
   },
 
@@ -653,10 +849,15 @@ export const postgresRelationalRepository = {
       throw new AppError(error.message, 400, 'DB_ERROR');
     }
 
-    await supabase
+    const { error: errEj } = await supabase
       .from('ejemplares')
       .update({ estado: 'prestado' })
       .eq('id', Number(ejemplar_id));
+
+    if (errEj) {
+      await supabase.from('prestamos').delete().eq('id', nuevoPrestamo.id);
+      throw new AppError(errEj.message, 500, 'DB_ERROR');
+    }
 
     const prestamos = await this.listarPrestamos();
     return prestamos.find((p) => Number(p.id) === Number(nuevoPrestamo.id));
@@ -683,10 +884,13 @@ export const postgresRelationalRepository = {
 
     if (error) throw new AppError(error.message, 400, 'DB_ERROR');
 
-    await supabase
+    const { error: errEj } = await supabase
       .from('ejemplares')
       .update({ estado: 'disponible' })
-      .eq('id', Number(prestamo.ejemplar_id));
+      .eq('id', Number(prestamo.ejemplar_id))
+      .eq('estado', 'prestado');
+
+    if (errEj) throw new AppError(errEj.message, 500, 'DB_ERROR');
 
     const prestamos = await this.listarPrestamos();
     return prestamos.find((p) => Number(p.id) === Number(prestamoId));
@@ -758,6 +962,10 @@ export const postgresRelationalRepository = {
   },
 
   async listarPrestamosPorUsuario(usuarioId) {
+    const usuario = await this.obtenerUsuarioPorId(usuarioId);
+    if (!usuario) {
+      throw new AppError('Usuario no encontrado.', 404, 'USUARIO_NO_EXISTE');
+    }
     return this.listarPrestamos({ usuario_id: Number(usuarioId) });
   }
 };

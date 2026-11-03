@@ -12,19 +12,23 @@ La API REST de **BiblioNube** está desarrollada en **Node.js** y **Express** y 
 
 | Método | Ruta | Rol Requerido | Descripción |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/sistema/estado` | Público | Reporta el estado real de conexión de PostgreSQL (Supabase) y MongoDB Atlas y si está activo el modo demostración. |
-| `POST` | `/api/sistema/reiniciar-demo` | `bibliotecario` | Restaura los datos ficticios del repositorio de demostración a su estado inicial académico. |
+| `GET` | `/api/sistema/estado` | Público | Reporta el estado real de conexión de PostgreSQL (Supabase) y MongoDB Atlas y si está activo el almacenamiento local de respaldo. |
+| `POST` | `/api/sistema/reiniciar-demo` | `bibliotecario` | Restablece el almacenamiento local a su estado limpio inicial (conservando únicamente la cuenta administrativa `ADMIN-001`). |
 
 ---
 
-## 2. Autenticación (`auth`)
+## 2. Autenticación y Gestión de Perfil (`auth`)
 
 | Método | Ruta | Rol Requerido | Descripción |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/login` | Público | Inicia sesión con `identificador` (correo o matrícula) y `password`. Devuelve `{ token, usuario }`. |
-| `POST` | `/api/auth/registro` | Público | Registra una nueva cuenta con rol `alumno`. |
-| `POST` | `/api/auth/recuperar-password` | Público | Valida el correo institucional y ejecuta recuperación vía Supabase Auth (o guía en modo demo). |
+| `POST` | `/api/auth/login` | Público | Inicia sesión con `identificador` (correo institucional o matrícula) y `password`. Devuelve `{ token, usuario }`. |
+| `POST` | `/api/auth/registro` | Público | Registra una nueva cuenta con rol `alumno` y devuelve `{ token, usuario }`. |
+| `POST` | `/api/auth/recuperar-password` | Público | Verifica la identidad del usuario mediante `correo` y `matricula` (y dispara recuperación en Supabase Auth cuando está conectado). |
+| `POST` | `/api/auth/restablecer-password` | Público | Restablece la contraseña validando `correo`, `matricula` y `nueva_password` (mínimo 6 caracteres). |
+| `POST` | `/api/auth/logout` | Público / Auth | Cierra la sesión actual del usuario y devuelve confirmación de cierre. |
 | `GET` | `/api/auth/me` | Autenticado | Devuelve el perfil del usuario autenticado según el token JWT. |
+| `PUT` | `/api/auth/perfil` | Autenticado | Actualiza los datos propios del usuario autenticado (`matricula`, `nombre`, `apellidos`, `correo`) y emite un token JWT actualizado. |
+| `PUT` | `/api/auth/cambiar-password` | Autenticado | Cambia la contraseña desde una sesión activa validando `password_actual` y `nueva_password`. |
 
 ---
 
@@ -56,6 +60,7 @@ La API REST de **BiblioNube** está desarrollada en **Node.js** y **Express** y 
 | `GET` | `/api/ejemplares` | Público | Lista todos los ejemplares físicos con filtros (`libro_id`, `estado`, `q`). |
 | `POST` | `/api/ejemplares` | `bibliotecario` | Registra un ejemplar físico con `codigo_inventario` único y estado (`disponible`, `prestado`, `mantenimiento`, `baja`). |
 | `PUT` | `/api/ejemplares/:id` | `bibliotecario` | Actualiza el estado o código de inventario de un ejemplar. |
+| `PATCH` | `/api/ejemplares/:id` | `bibliotecario` | Actualiza parcialmente el estado o código de inventario de un ejemplar (mismo controlador que `PUT /api/ejemplares/:id`). |
 | `DELETE` | `/api/ejemplares/:id` | `bibliotecario` | Elimina un ejemplar si no tiene préstamos asociados. |
 
 ---

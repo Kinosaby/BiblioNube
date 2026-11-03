@@ -13,11 +13,17 @@ import { mongoNonRelationalRepository } from './mongo/mongoNonRelational.reposit
  * - Si no está configurado o no hay conexión, utiliza demoNonRelationalRepository.
  */
 export function getRelationalRepo() {
+  if (process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === 'test') {
+    return demoRelationalRepository;
+  }
   const estado = getEstadoSupabase();
   return estado.conectado ? postgresRelationalRepository : demoRelationalRepository;
 }
 
 export function getNonRelationalRepo() {
+  if (process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === 'test') {
+    return demoNonRelationalRepository;
+  }
   const estado = getEstadoMongoDB();
   return estado.conectado ? mongoNonRelationalRepository : demoNonRelationalRepository;
 }

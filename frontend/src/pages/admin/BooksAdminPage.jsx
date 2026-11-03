@@ -22,11 +22,13 @@ export default function BooksAdminPage() {
   const [autores, setAutores] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  // Filtros
+  // Filtros y paginación
   const [busqueda, setBusqueda] = useState('');
   const [isbnFiltro, setIsbnFiltro] = useState('');
   const [categoriaFiltro, setCategoriaFiltro] = useState('');
   const [autorFiltro, setAutorFiltro] = useState('');
+  const [pagina, setPagina] = useState(1);
+  const [paginacion, setPaginacion] = useState({ total: 0, page: 1, limit: 20, totalPages: 1 });
 
   // Modal Crear / Editar Libro
   const [modalAbierto, setModalAbierto] = useState(false);
@@ -73,15 +75,19 @@ export default function BooksAdminPage() {
         titulo: busqueda,
         isbn: isbnFiltro,
         categoria_id: categoriaFiltro,
-        autor_id: autorFiltro
+        autor_id: autorFiltro,
+        page: pagina
       });
       setLibros(res.datos || []);
+      if (res.paginacion) {
+        setPaginacion(res.paginacion);
+      }
     } catch (err) {
       notify(err.message, 'error');
     } finally {
       setCargando(false);
     }
-  }, [busqueda, isbnFiltro, categoriaFiltro, autorFiltro, notify]);
+  }, [busqueda, isbnFiltro, categoriaFiltro, autorFiltro, pagina, notify]);
 
   useEffect(() => {
     cargarCatalogosBase();
@@ -163,6 +169,14 @@ export default function BooksAdminPage() {
 
   const handleGuardarLibro = async (e) => {
     e.preventDefault();
+    if (!form.categoria_id) {
+      notify('Debe seleccionar una clasificación temática.', 'warning', 'Validación');
+      return;
+    }
+    if (!Array.isArray(form.autores_ids) || form.autores_ids.length === 0) {
+      notify('Debe asignar al menos un autor a la obra.', 'warning', 'Validación');
+      return;
+    }
     setGuardando(true);
     try {
       if (libroEditando) {
@@ -200,8 +214,17 @@ export default function BooksAdminPage() {
   const abrirDetalleLibro = async (id) => {
     try {
       const res = await api.libros.obtenerDetalle(id);
+      const existentes = new Set(
+        (res.datos.ejemplares || []).map((e) => String(e.codigo_inventario).toUpperCase())
+      );
+      let consecutivo = (res.datos.ejemplares?.length || 0) + 1;
+      let sugerido = `INV-${id}-${String(consecutivo).padStart(3, '0')}`;
+      while (existentes.has(sugerido.toUpperCase())) {
+        consecutivo += 1;
+        sugerido = `INV-${id}-${String(consecutivo).padStart(3, '0')}`;
+      }
       setLibroDetalle(res.datos);
-      setNuevoCodigoEjemplar(`INV-${id}-00${(res.datos.ejemplares?.length || 0) + 1}`);
+      setNuevoCodigoEjemplar(sugerido);
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -257,7 +280,10 @@ export default function BooksAdminPage() {
           <input
             type="text"
             value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
+            onChange={(e) => {
+              setBusqueda(e.target.value);
+              setPagina(1);
+            }}
             placeholder="Filtrar por título..."
             className="w-full pl-9 pr-3 py-1.5 rounded-sm border border-slate-300 text-xs focus:outline-none focus:border-[#1b2a4a]"
           />
@@ -267,7 +293,10 @@ export default function BooksAdminPage() {
           <input
             type="text"
             value={isbnFiltro}
-            onChange={(e) => setIsbnFiltro(e.target.value)}
+            onChange={(e) => {
+              setIsbnFiltro(e.target.value);
+              setPagina(1);
+            }}
             placeholder="Filtrar por ISBN..."
             className="w-full px-3 py-1.5 rounded-sm border border-slate-300 text-xs font-mono focus:outline-none focus:border-[#1b2a4a]"
           />
@@ -276,7 +305,10 @@ export default function BooksAdminPage() {
         <div>
           <select
             value={categoriaFiltro}
-            onChange={(e) => setCategoriaFiltro(e.target.value)}
+            onChange={(e) => {
+              setCategoriaFiltro(e.target.value);
+              setPagina(1);
+            }}
             className="w-full px-3 py-1.5 rounded-sm border border-slate-300 text-xs bg-white focus:outline-none focus:border-[#1b2a4a]"
           >
             <option value="">Todas las clasificaciones</option>
@@ -291,7 +323,10 @@ export default function BooksAdminPage() {
         <div>
           <select
             value={autorFiltro}
-            onChange={(e) => setAutorFiltro(e.target.value)}
+            onChange={(e) => {
+              setAutorFiltro(e.target.value);
+              setPagina(1);
+            }}
             className="w-full px-3 py-1.5 rounded-sm border border-slate-300 text-xs bg-white focus:outline-none focus:border-[#1b2a4a]"
           >
             <option value="">Todos los autores</option>
@@ -400,6 +435,33 @@ export default function BooksAdminPage() {
                 ))}
               </tbody>
             </table>
+
+            {paginacion.totalPages > 1 && (
+              <div className="px-4 py-3 bg-slate-50 border-t border-slate-300 flex items-center justify-between text-xs">
+                <span className="text-slate-600 font-mono">
+                  Página <strong>{paginacion.page}</strong> de{' '}
+                  <strong>{paginacion.totalPages}</strong> ({paginacion.total} registros)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={paginacion.page <= 1}
+                    onClick={() => setPagina((p) => Math.max(1, p - 1))}
+                    className="px-3 py-1 rounded-sm border border-slate-300 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Anterior
+                  </button>
+                  <button
+                    type="button"
+                    disabled={paginacion.page >= paginacion.totalPages}
+                    onClick={() => setPagina((p) => Math.min(paginacion.totalPages, p + 1))}
+                    className="px-3 py-1 rounded-sm border border-slate-300 bg-white text-slate-700 font-semibold disabled:opacity-40 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -445,10 +507,10 @@ export default function BooksAdminPage() {
                   </label>
                   <input
                     type="text"
-                    maxLength={13}
+                    maxLength={17}
                     value={form.isbn}
                     onChange={(e) =>
-                      setForm({ ...form, isbn: e.target.value.replace(/[^0-9]/g, '') })
+                      setForm({ ...form, isbn: e.target.value.replace(/[^0-9]/g, '').slice(0, 13) })
                     }
                     placeholder="9780132350884"
                     className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#1b2a4a]"
@@ -477,7 +539,7 @@ export default function BooksAdminPage() {
                   <input
                     type="number"
                     min={1450}
-                    max={2100}
+                    max={new Date().getFullYear() + 1}
                     value={form.anio_publicacion}
                     onChange={(e) => setForm({ ...form, anio_publicacion: e.target.value })}
                     className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#1b2a4a]"
@@ -490,7 +552,12 @@ export default function BooksAdminPage() {
                   <select
                     required
                     value={form.categoria_id}
-                    onChange={(e) => setForm({ ...form, categoria_id: Number(e.target.value) })}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        categoria_id: e.target.value ? Number(e.target.value) : ''
+                      })
+                    }
                     className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white focus:outline-none focus:border-[#1b2a4a]"
                   >
                     <option value="">Seleccionar...</option>
@@ -507,8 +574,15 @@ export default function BooksAdminPage() {
               <div className="flex items-center gap-2 bg-slate-50 p-2.5 rounded-sm border border-slate-300">
                 <input
                   type="text"
+                  maxLength={60}
                   value={nuevaCategoriaRapida}
                   onChange={(e) => setNuevaCategoriaRapida(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAgregarCategoriaRapida();
+                    }
+                  }}
                   placeholder="Nueva clasificación temática..."
                   className="flex-1 px-3 py-1.5 rounded-sm border border-slate-300 text-xs bg-white"
                 />
@@ -553,8 +627,15 @@ export default function BooksAdminPage() {
                 <div className="flex items-center gap-2 pt-1">
                   <input
                     type="text"
+                    maxLength={120}
                     value={nuevoAutorRapido}
                     onChange={(e) => setNuevoAutorRapido(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAgregarAutorRapido();
+                      }
+                    }}
                     placeholder="Nombre completo de nuevo autor..."
                     className="flex-1 px-3 py-1.5 rounded-sm border border-slate-300 text-xs bg-white"
                   />

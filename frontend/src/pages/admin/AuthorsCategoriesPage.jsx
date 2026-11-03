@@ -173,28 +173,40 @@ export default function AuthorsCategoriesPage() {
                   className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50"
                 >
                   {autorEditando === a.id ? (
-                    <div className="flex-1 flex items-center gap-2">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        guardarEdicionAutor(a.id);
+                      }}
+                      className="flex-1 flex items-center gap-2"
+                    >
                       <input
                         type="text"
+                        required
+                        maxLength={120}
                         value={nombreAutorEdit}
                         onChange={(e) => setNombreAutorEdit(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            setAutorEditando(null);
+                          }
+                        }}
                         className="flex-1 px-2.5 py-1 rounded-sm border border-[#1b2a4a] text-xs"
                       />
                       <button
-                        type="button"
-                        onClick={() => guardarEdicionAutor(a.id)}
-                        className="p-1.5 rounded-sm bg-emerald-700 text-white"
+                        type="submit"
+                        className="p-1.5 rounded-sm bg-emerald-700 text-white cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setAutorEditando(null)}
-                        className="p-1.5 rounded-sm bg-slate-200 text-slate-700"
+                        className="p-1.5 rounded-sm bg-slate-200 text-slate-700 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
-                    </div>
+                    </form>
                   ) : (
                     <>
                       <div>
@@ -267,28 +279,40 @@ export default function AuthorsCategoriesPage() {
                   className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50"
                 >
                   {categoriaEditando === c.id ? (
-                    <div className="flex-1 flex items-center gap-2">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        guardarEdicionCategoria(c.id);
+                      }}
+                      className="flex-1 flex items-center gap-2"
+                    >
                       <input
                         type="text"
+                        required
+                        maxLength={60}
                         value={nombreCategoriaEdit}
                         onChange={(e) => setNombreCategoriaEdit(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') {
+                            setCategoriaEditando(null);
+                          }
+                        }}
                         className="flex-1 px-2.5 py-1 rounded-sm border border-[#1b2a4a] text-xs"
                       />
                       <button
-                        type="button"
-                        onClick={() => guardarEdicionCategoria(c.id)}
-                        className="p-1.5 rounded-sm bg-emerald-700 text-white"
+                        type="submit"
+                        className="p-1.5 rounded-sm bg-emerald-700 text-white cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setCategoriaEditando(null)}
-                        className="p-1.5 rounded-sm bg-slate-200 text-slate-700"
+                        className="p-1.5 rounded-sm bg-slate-200 text-slate-700 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
-                    </div>
+                    </form>
                   ) : (
                     <>
                       <div>

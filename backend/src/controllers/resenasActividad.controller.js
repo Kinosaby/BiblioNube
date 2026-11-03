@@ -1,4 +1,5 @@
 import { bibliotecaService } from '../services/biblioteca.service.js';
+import { getRelationalRepo } from '../repositories/index.js';
 import {
   validarResenaPayload,
   validarRespuestaResenaPayload,
@@ -58,7 +59,19 @@ export const resenasActividadController = {
   async registrarActividad(req, res, next) {
     try {
       const validado = validarActividadPayload(req.body);
-      const usuarioId = req.usuario ? req.usuario.id : Number(req.body.usuario_id || 1);
+      let usuarioId = req.usuario ? Number(req.usuario.id) : null;
+      if (!usuarioId) {
+        const usuarios = await getRelationalRepo().listarUsuarios();
+        if (!usuarios || usuarios.length === 0) {
+          return res.status(201).json({
+            ok: true,
+            mensaje: 'Evento de actividad omitido (sin usuarios registrados).',
+            datos: null
+          });
+        }
+        const usuarioDefault = usuarios.find((u) => Number(u.id) === 1) || usuarios[0];
+        usuarioId = Number(usuarioDefault.id);
+      }
       const evento = await bibliotecaService.registrarActividad(usuarioId, validado);
       res.status(201).json({
         ok: true,

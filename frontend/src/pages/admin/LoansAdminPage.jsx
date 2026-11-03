@@ -13,14 +13,21 @@ import { api } from '../../api/client.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import ConfirmModal from '../../components/ConfirmModal.jsx';
 
+function formatearFechaLocal(d = new Date()) {
+  const anio = d.getFullYear();
+  const mes = String(d.getMonth() + 1).padStart(2, '0');
+  const dia = String(d.getDate()).padStart(2, '0');
+  return `${anio}-${mes}-${dia}`;
+}
+
 function obtenerHoy() {
-  return new Date().toISOString().slice(0, 10);
+  return formatearFechaLocal(new Date());
 }
 
 function obtenerMasDias(dias = 14) {
   const d = new Date();
   d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
+  return formatearFechaLocal(d);
 }
 
 export default function LoansAdminPage() {
@@ -51,23 +58,34 @@ export default function LoansAdminPage() {
   const [prestamoADevolver, setPrestamoADevolver] = useState(null);
   const [devolviendo, setDevolviendo] = useState(false);
 
+  const cargarCatalogosModal = useCallback(async () => {
+    try {
+      const [resUsuarios, resLibros] = await Promise.all([
+        api.usuarios.listar(),
+        api.libros.listar({ limit: 100 })
+      ]);
+      setUsuarios(resUsuarios.datos || []);
+      setLibros(resLibros.datos || []);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }, [notify]);
+
   const cargarDatos = useCallback(async () => {
     setCargando(true);
     try {
-      const [resPrestamos, resUsuarios, resLibros] = await Promise.all([
-        api.prestamos.listar({ q: busqueda, estado: estadoFiltro }),
-        api.usuarios.listar(),
-        api.libros.listar()
-      ]);
+      const resPrestamos = await api.prestamos.listar({ q: busqueda, estado: estadoFiltro });
       setPrestamos(resPrestamos.datos || []);
-      setUsuarios(resUsuarios.datos || []);
-      setLibros(resLibros.datos || []);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
       setCargando(false);
     }
   }, [busqueda, estadoFiltro, notify]);
+
+  useEffect(() => {
+    cargarCatalogosModal();
+  }, [cargarCatalogosModal]);
 
   useEffect(() => {
     cargarDatos();
@@ -124,6 +142,7 @@ export default function LoansAdminPage() {
       );
       setModalAbierto(false);
       cargarDatos();
+      cargarCatalogosModal();
     } catch (err) {
       notify(err.message, 'error', 'No se pudo registrar el préstamo');
     } finally {
@@ -142,6 +161,7 @@ export default function LoansAdminPage() {
       );
       setPrestamoADevolver(null);
       cargarDatos();
+      cargarCatalogosModal();
     } catch (err) {
       notify(err.message, 'error');
       setPrestamoADevolver(null);
@@ -320,13 +340,16 @@ export default function LoansAdminPage() {
                   required
                   value={formPrestamo.usuario_id}
                   onChange={(e) =>
-                    setFormPrestamo({ ...formPrestamo, usuario_id: Number(e.target.value) })
+                    setFormPrestamo({
+                      ...formPrestamo,
+                      usuario_id: e.target.value ? Number(e.target.value) : ''
+                    })
                   }
                   className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white"
                 >
                   <option value="">Seleccione un usuario...</option>
                   {usuarios.map((u) => (
-                    <option key={u.id} value={u.id}>
+                    <option key={u.id} value={u.id} disabled={!u.activo}>
                       {u.matricula} · {u.nombre} {u.apellidos} ({u.rol})
                       {!u.activo ? ' [CUENTA INACTIVA]' : ''}
                     </option>
@@ -350,7 +373,9 @@ export default function LoansAdminPage() {
                 <select
                   required
                   value={libroSeleccionadoId}
-                  onChange={(e) => seleccionarLibroParaPrestamo(Number(e.target.value))}
+                  onChange={(e) =>
+                    seleccionarLibroParaPrestamo(e.target.value ? Number(e.target.value) : '')
+                  }
                   className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white"
                 >
                   <option value="">Seleccione una obra...</option>
@@ -371,13 +396,16 @@ export default function LoansAdminPage() {
                   required
                   value={formPrestamo.ejemplar_id}
                   onChange={(e) =>
-                    setFormPrestamo({ ...formPrestamo, ejemplar_id: Number(e.target.value) })
+                    setFormPrestamo({
+                      ...formPrestamo,
+                      ejemplar_id: e.target.value ? Number(e.target.value) : ''
+                    })
                   }
                   className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white font-mono"
                 >
                   <option value="">Seleccione un ejemplar...</option>
                   {ejemplaresLibro.map((ej) => (
-                    <option key={ej.id} value={ej.id}>
+                    <option key={ej.id} value={ej.id} disabled={ej.estado !== 'disponible'}>
                       {ej.codigo_inventario} — Situación: {ej.estado.toUpperCase()}
                     </option>
                   ))}

@@ -142,11 +142,12 @@ export default function AccountModal({ abierto, onCerrar }) {
                 type="text"
                 required
                 maxLength={20}
+                disabled={usuario.rol !== 'bibliotecario'}
                 value={formPerfil.matricula}
                 onChange={(e) =>
                   setFormPerfil({ ...formPerfil, matricula: e.target.value.toUpperCase() })
                 }
-                className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#1b2a4a]"
+                className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#1b2a4a] disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>
 

@@ -2,6 +2,14 @@
  * Utilidades para manejo de fechas de negocio (YYYY-MM-DD) y cálculo dinámico de vencimientos
  */
 
+export function normalizarFechaISO(fecha) {
+  if (!fecha) return '';
+  if (fecha instanceof Date) {
+    return Number.isNaN(fecha.getTime()) ? '' : fecha.toISOString().slice(0, 10);
+  }
+  return String(fecha).trim().slice(0, 10);
+}
+
 export function obtenerFechaHoyISO() {
   const ahora = new Date();
   const anio = ahora.getFullYear();
@@ -11,14 +19,17 @@ export function obtenerFechaHoyISO() {
 }
 
 export function sumarDiasAFechaISO(fechaBaseISO, dias) {
-  const base = fechaBaseISO ? new Date(`${fechaBaseISO}T12:00:00Z`) : new Date();
+  const baseStr = normalizarFechaISO(fechaBaseISO) || obtenerFechaHoyISO();
+  const base = new Date(`${baseStr}T12:00:00Z`);
   base.setUTCDate(base.getUTCDate() + Number(dias));
   return base.toISOString().slice(0, 10);
 }
 
 export function calcularDiasEntreFechas(fechaInicioISO, fechaFinISO) {
-  const inicio = new Date(`${fechaInicioISO}T00:00:00Z`);
-  const fin = new Date(`${fechaFinISO}T00:00:00Z`);
+  const inicioStr = normalizarFechaISO(fechaInicioISO);
+  const finStr = normalizarFechaISO(fechaFinISO);
+  const inicio = new Date(`${inicioStr}T00:00:00Z`);
+  const fin = new Date(`${finStr}T00:00:00Z`);
   const diffMs = fin.getTime() - inicio.getTime();
   return Math.floor(diffMs / (1000 * 60 * 60 * 24));
 }
@@ -30,14 +41,15 @@ export function calcularDiasEntreFechas(fechaInicioISO, fechaFinISO) {
  */
 export function evaluarVencimientoPrestamo(prestamo) {
   const hoy = obtenerFechaHoyISO();
+  const fechaLimite = normalizarFechaISO(prestamo.fecha_limite);
   const sinDevolver = !prestamo.fecha_devolucion && prestamo.estado === 'activo';
-  const vencido = Boolean(sinDevolver && prestamo.fecha_limite < hoy);
+  const vencido = Boolean(sinDevolver && fechaLimite && fechaLimite < hoy);
   const dias_retraso = vencido
-    ? Math.max(1, calcularDiasEntreFechas(prestamo.fecha_limite, hoy))
+    ? Math.max(1, calcularDiasEntreFechas(fechaLimite, hoy))
     : 0;
   const dias_restantes =
-    sinDevolver && !vencido
-      ? Math.max(0, calcularDiasEntreFechas(hoy, prestamo.fecha_limite))
+    sinDevolver && !vencido && fechaLimite
+      ? Math.max(0, calcularDiasEntreFechas(hoy, fechaLimite))
       : 0;
 
   return {

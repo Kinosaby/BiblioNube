@@ -9,9 +9,11 @@ import {
   X
 } from 'lucide-react';
 import { api } from '../../api/client.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 
 export default function UsersAdminPage() {
+  const { usuario: usuarioActual, actualizarPerfil } = useAuth();
   const { notify } = useToast();
   const [usuarios, setUsuarios] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -88,10 +90,24 @@ export default function UsersAdminPage() {
 
   const handleGuardarUsuario = async (e) => {
     e.preventDefault();
+    if (!usuarioEditando || form.password !== '') {
+      if (form.password.trim().length < 6) {
+        notify('La contraseña debe contener al menos 6 caracteres válidos.', 'warning');
+        return;
+      }
+    }
     setGuardando(true);
     try {
       if (usuarioEditando) {
         await api.usuarios.actualizar(usuarioEditando.id, form);
+        if (Number(usuarioEditando.id) === Number(usuarioActual?.id)) {
+          await actualizarPerfil({
+            matricula: form.matricula,
+            nombre: form.nombre,
+            apellidos: form.apellidos,
+            correo: form.correo
+          }).catch(() => {});
+        }
         notify('Expediente de usuario actualizado.', 'success');
       } else {
         await api.usuarios.crear(form);
@@ -107,6 +123,10 @@ export default function UsersAdminPage() {
   };
 
   const toggleActivoRapido = async (u) => {
+    if (Number(u.id) === Number(usuarioActual?.id)) {
+      notify('No puede desactivar su propia cuenta en sesión.', 'warning');
+      return;
+    }
     try {
       await api.usuarios.actualizar(u.id, { activo: !u.activo });
       notify(
@@ -231,8 +251,9 @@ export default function UsersAdminPage() {
                     <td className="py-3 px-4">
                       <button
                         type="button"
+                        disabled={Number(u.id) === Number(usuarioActual?.id)}
                         onClick={() => toggleActivoRapido(u)}
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-semibold uppercase text-[10px] border cursor-pointer ${
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-semibold uppercase text-[10px] border cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                           u.activo
                             ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                             : 'bg-red-50 border-red-300 text-red-900'
@@ -317,8 +338,9 @@ export default function UsersAdminPage() {
                   </label>
                   <select
                     value={form.rol}
+                    disabled={Number(usuarioEditando?.id) === Number(usuarioActual?.id)}
                     onChange={(e) => setForm({ ...form, rol: e.target.value })}
-                    className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white"
+                    className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white disabled:bg-slate-100 disabled:text-slate-500"
                   >
                     <option value="alumno">alumno</option>
                     <option value="bibliotecario">bibliotecario</option>
@@ -390,9 +412,10 @@ export default function UsersAdminPage() {
                 <input
                   id="chk-activo"
                   type="checkbox"
+                  disabled={Number(usuarioEditando?.id) === Number(usuarioActual?.id)}
                   checked={form.activo}
                   onChange={(e) => setForm({ ...form, activo: e.target.checked })}
-                  className="w-3.5 h-3.5 rounded-xs text-[#1b2a4a]"
+                  className="w-3.5 h-3.5 rounded-xs text-[#1b2a4a] disabled:opacity-50"
                 />
                 <label htmlFor="chk-activo" className="text-xs font-semibold text-slate-700">
                   Usuario con derechos vigentes de préstamo

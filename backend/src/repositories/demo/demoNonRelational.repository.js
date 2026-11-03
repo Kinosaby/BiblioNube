@@ -34,6 +34,10 @@ export const demoNonRelationalRepository = {
   },
 
   async agregarRespuestaAResena(resenaId, { usuario_id, comentario }) {
+    if (!/^[0-9a-fA-F]{24}$/.test(String(resenaId || ''))) {
+      throw new AppError('El identificador de reseña no es un ObjectId válido.', 400, 'ID_INVALIDO');
+    }
+
     const store = getDemoStore();
     const idx = store.resenas.findIndex((r) => String(r._id) === String(resenaId));
     if (idx === -1) {

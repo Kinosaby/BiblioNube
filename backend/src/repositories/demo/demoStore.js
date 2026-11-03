@@ -50,7 +50,9 @@ export function persistirDemoStore() {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+    const tempFile = `${STORE_FILE}.tmp`;
+    fs.writeFileSync(tempFile, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(tempFile, STORE_FILE);
   } catch {
     // Ignorar errores de escritura en entornos de solo lectura
   }

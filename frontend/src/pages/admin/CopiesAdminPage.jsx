@@ -26,26 +26,36 @@ export default function CopiesAdminPage() {
 
   // Eliminar ejemplar
   const [ejemplarAEliminar, setEjemplarAEliminar] = useState(null);
+  const [eliminando, setEliminando] = useState(false);
+
+  const cargarLibros = useCallback(async () => {
+    try {
+      const resLib = await api.libros.listar({ limit: 100 });
+      setLibros(resLib.datos || []);
+    } catch (err) {
+      notify(err.message, 'error');
+    }
+  }, [notify]);
 
   const cargarDatos = useCallback(async () => {
     setCargando(true);
     try {
-      const [resEj, resLib] = await Promise.all([
-        api.ejemplares.listar({
-          q: busqueda,
-          libro_id: libroFiltro,
-          estado: estadoFiltro
-        }),
-        api.libros.listar()
-      ]);
+      const resEj = await api.ejemplares.listar({
+        q: busqueda,
+        libro_id: libroFiltro,
+        estado: estadoFiltro
+      });
       setEjemplares(resEj.datos || []);
-      setLibros(resLib.datos || []);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
       setCargando(false);
     }
   }, [busqueda, libroFiltro, estadoFiltro, notify]);
+
+  useEffect(() => {
+    cargarLibros();
+  }, [cargarLibros]);
 
   useEffect(() => {
     cargarDatos();
@@ -91,6 +101,7 @@ export default function CopiesAdminPage() {
 
   const handleEliminar = async () => {
     if (!ejemplarAEliminar) return;
+    setEliminando(true);
     try {
       await api.ejemplares.eliminar(ejemplarAEliminar.id);
       notify('Ejemplar eliminado del inventario.', 'success');
@@ -99,6 +110,8 @@ export default function CopiesAdminPage() {
     } catch (err) {
       notify(err.message, 'error');
       setEjemplarAEliminar(null);
+    } finally {
+      setEliminando(false);
     }
   };
 
@@ -279,9 +292,12 @@ export default function CopiesAdminPage() {
                 <select
                   required
                   value={form.libro_id}
-                  onChange={(e) => setForm({ ...form, libro_id: Number(e.target.value) })}
+                  onChange={(e) =>
+                    setForm({ ...form, libro_id: e.target.value ? Number(e.target.value) : '' })
+                  }
                   className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white"
                 >
+                  <option value="">Seleccione una obra...</option>
                   {libros.map((l) => (
                     <option key={l.id} value={l.id}>
                       #{l.id} · {l.titulo}
@@ -348,6 +364,7 @@ export default function CopiesAdminPage() {
         titulo="Eliminar ejemplar del inventario"
         mensaje={`¿Confirma la eliminación del ejemplar ${ejemplarAEliminar?.codigo_inventario}? Si cuenta con historial de circulación, se recomienda cambiar su situación a "baja".`}
         textoConfirmar="Eliminar ejemplar"
+        cargando={eliminando}
         onConfirmar={handleEliminar}
         onCancelar={() => setEjemplarAEliminar(null)}
       />

@@ -48,6 +48,7 @@ export default function LoginPage() {
   const [correoRecuperar, setCorreoRecuperar] = useState('');
   const [matriculaRecuperar, setMatriculaRecuperar] = useState('');
   const [usuarioVerificado, setUsuarioVerificado] = useState(null);
+  const [resetTokenRecuperar, setResetTokenRecuperar] = useState('');
   const [nuevaPassword, setNuevaPassword] = useState('');
   const [confirmarNuevaPassword, setConfirmarNuevaPassword] = useState('');
   const [mensajeRecuperar, setMensajeRecuperar] = useState('');
@@ -62,16 +63,18 @@ export default function LoginPage() {
     setModo(nuevoModo);
     setSearchParams({ modo: nuevoModo }, { replace: true });
     setUsuarioVerificado(null);
+    setResetTokenRecuperar('');
     setMensajeRecuperar('');
   };
 
   const resolverRutaPostLogin = (user) => {
     const origen = location.state?.from?.pathname;
+    const search = location.state?.from?.search || '';
     if (origen && origen !== '/login' && origen !== '/') {
       if (origen.startsWith('/admin') && user.rol !== 'bibliotecario') {
         return '/catalogo';
       }
-      return origen;
+      return `${origen}${search}`;
     }
     return user.rol === 'bibliotecario' ? '/admin/dashboard' : '/catalogo';
   };
@@ -106,7 +109,7 @@ export default function LoginPage() {
         password: formRegistro.password
       });
       notify(`Cuenta creada exitosamente para ${user.nombre} ${user.apellidos}.`, 'success', 'Registro completado');
-      navigate('/catalogo', { replace: true });
+      navigate(resolverRutaPostLogin(user), { replace: true });
     } catch (err) {
       notify(err.message, 'error', 'Error en el registro');
     } finally {
@@ -124,6 +127,7 @@ export default function LoginPage() {
         matricula: matriculaRecuperar
       });
       setUsuarioVerificado(res.usuario || { correo: correoRecuperar, matricula: matriculaRecuperar });
+      setResetTokenRecuperar(res.reset_token || '');
       setMensajeRecuperar(res.mensaje);
       notify('Identidad verificada. Defina su nueva contraseña.', 'info');
     } catch (err) {
@@ -144,7 +148,8 @@ export default function LoginPage() {
       const res = await api.auth.restablecerPassword({
         correo: correoRecuperar,
         matricula: matriculaRecuperar,
-        nueva_password: nuevaPassword
+        nueva_password: nuevaPassword,
+        ...(resetTokenRecuperar ? { reset_token: resetTokenRecuperar } : {})
       });
       notify(res.mensaje, 'success', 'Contraseña restablecida');
       setIdentificador(correoRecuperar);

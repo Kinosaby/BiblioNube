@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -21,6 +21,7 @@ export default function BookDetailPage() {
 
   const [libro, setLibro] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const visitadoRef = useRef(null);
 
   // Formulario de Nueva Reseña (MongoDB)
   const [calificacion, setCalificacion] = useState(5);
@@ -46,10 +47,19 @@ export default function BookDetailPage() {
 
   useEffect(() => {
     cargarLibro();
-    if (id) {
+  }, [id, cargarLibro]);
+
+  useEffect(() => {
+    if (
+      usuario &&
+      libro &&
+      Number(libro.id) === Number(id) &&
+      visitadoRef.current !== String(id)
+    ) {
+      visitadoRef.current = String(id);
       api.actividad.registrar('visita', { libro_id: Number(id) }).catch(() => {});
     }
-  }, [id, cargarLibro]);
+  }, [id, usuario, libro]);
 
   const handlePublicarResena = async (e) => {
     e.preventDefault();
@@ -153,7 +163,9 @@ export default function BookDetailPage() {
                 </span>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-sm bg-amber-50 border border-amber-300 text-amber-900 text-xs font-mono font-semibold">
                   <Star className="w-3.5 h-3.5 fill-[#b48a3e] text-[#b48a3e]" />
-                  Promedio: {libro.calificacion_promedio} / 5 ({libro.total_resenas} reseñas)
+                  Promedio:{' '}
+                  {libro.calificacion_promedio > 0 ? `${libro.calificacion_promedio} / 5` : 'S/C'} (
+                  {libro.total_resenas} reseñas)
                 </span>
               </div>
 
@@ -218,29 +230,37 @@ export default function BookDetailPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {(libro.ejemplares || []).map((ej) => (
-                      <tr key={ej.id}>
-                        <td className="py-2 px-3 font-mono font-bold text-slate-900">
-                          {ej.codigo_inventario}
-                        </td>
-                        <td className="py-2 px-3 font-mono text-slate-600">Ejemplar #{ej.id}</td>
-                        <td className="py-2 px-3 text-right">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-sm font-semibold uppercase text-[10px] border ${
-                              ej.estado === 'disponible'
-                                ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                                : ej.estado === 'prestado'
-                                ? 'bg-slate-100 border-slate-300 text-slate-800'
-                                : ej.estado === 'mantenimiento'
-                                ? 'bg-amber-50 border-amber-300 text-amber-900'
-                                : 'bg-red-50 border-red-300 text-red-900'
-                            }`}
-                          >
-                            {ej.estado}
-                          </span>
+                    {(libro.ejemplares || []).length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="py-4 px-3 text-center text-slate-500">
+                          Aún no hay ejemplares físicos dados de alta para esta obra.
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      (libro.ejemplares || []).map((ej) => (
+                        <tr key={ej.id}>
+                          <td className="py-2 px-3 font-mono font-bold text-slate-900">
+                            {ej.codigo_inventario}
+                          </td>
+                          <td className="py-2 px-3 font-mono text-slate-600">Ejemplar #{ej.id}</td>
+                          <td className="py-2 px-3 text-right">
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-sm font-semibold uppercase text-[10px] border ${
+                                ej.estado === 'disponible'
+                                  ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                                  : ej.estado === 'prestado'
+                                  ? 'bg-slate-100 border-slate-300 text-slate-800'
+                                  : ej.estado === 'mantenimiento'
+                                  ? 'bg-amber-50 border-amber-300 text-amber-900'
+                                  : 'bg-red-50 border-red-300 text-red-900'
+                              }`}
+                            >
+                              {ej.estado}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

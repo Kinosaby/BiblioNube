@@ -34,7 +34,23 @@ const limitadorGeneral = rateLimit({
     mensaje: 'Demasiadas peticiones desde esta dirección IP. Intente nuevamente en unos minutos.'
   }
 });
+
+const limitadorAuth = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutos
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    ok: false,
+    codigo: 'LIMITE_PETICIONES_AUTH',
+    mensaje: 'Demasiados intentos de autenticación desde esta dirección IP. Intente nuevamente en 15 minutos.'
+  }
+});
+
 app.use('/api', limitadorGeneral);
+app.use('/api/auth/login', limitadorAuth);
+app.use('/api/auth/recuperar-password', limitadorAuth);
+app.use('/api/auth/restablecer-password', limitadorAuth);
 
 // 4. Parseo de JSON con límite seguro
 app.use(express.json({ limit: '512kb' }));

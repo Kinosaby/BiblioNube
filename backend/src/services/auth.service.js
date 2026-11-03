@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
@@ -5,6 +6,19 @@ import { getEstadoSupabase, getSupabaseAuthClient } from '../config/supabase.js'
 import { getRelationalRepo } from '../repositories/index.js';
 import { AppError } from '../utils/errors.js';
 import { validarUsuarioPayload, sanitizarTexto } from '../validators/schemas.js';
+
+const verificacionesRecuperacion = new Map();
+
+function sanitizarUsuario(usuario) {
+  return {
+    id: usuario.id,
+    matricula: usuario.matricula,
+    nombre: usuario.nombre,
+    apellidos: usuario.apellidos,
+    correo: usuario.correo,
+    rol: usuario.rol
+  };
+}
 
 function firmarToken(usuario) {
   return jwt.sign(
@@ -49,9 +63,10 @@ export const authService = {
       );
     }
 
+    // Sin hash almacenado no se permite acceso (se eliminó la contraseña maestra de respaldo).
     const passwordValido = usuario.password_hash
-      ? bcrypt.compareSync(String(password), usuario.password_hash)
-      : String(password) === 'Biblio2026!';
+      ? await bcrypt.compare(String(password), usuario.password_hash)
+      : false;
 
     if (!passwordValido) {
       throw new AppError(
@@ -112,6 +127,14 @@ export const authService = {
       );
     }
 
+    if (!matriculaLimpia) {
+      throw new AppError(
+        'Se requieren tanto el correo institucional como la matrícula para verificar su identidad.',
+        400,
+        'DATOS_INCOMPLETOS'
+      );
+    }
+
     const repo = getRelationalRepo();
     const usuario = await repo.buscarUsuarioPorCredencial(correoLimpio);
 
@@ -123,7 +146,7 @@ export const authService = {
       );
     }
 
-    if (matriculaLimpia && usuario.matricula.toUpperCase() !== matriculaLimpia) {
+    if (usuario.matricula.toUpperCase() !== matriculaLimpia) {
       throw new AppError(
         'La matrícula proporcionada no coincide con el correo institucional registrado.',
         400,
@@ -151,22 +174,22 @@ export const authService = {
       }
     }
 
+    const token = crypto.randomBytes(24).toString('hex');
+    verificacionesRecuperacion.set(Number(usuario.id), {
+      token,
+      expiresAt: Date.now() + 15 * 60 * 1000
+    });
+
     return {
       enviado: true,
       verificado: true,
-      usuario: {
-        id: usuario.id,
-        matricula: usuario.matricula,
-        nombre: usuario.nombre,
-        apellidos: usuario.apellidos,
-        correo: usuario.correo,
-        rol: usuario.rol
-      },
+      reset_token: token,
+      usuario: sanitizarUsuario(usuario),
       mensaje: `Identidad verificada para ${usuario.nombre} ${usuario.apellidos} (${usuario.matricula}). Ingrese su nueva contraseña para actualizar su acceso.`
     };
   },
 
-  async restablecerPassword({ correo, matricula, nueva_password }) {
+  async restablecerPassword({ correo, matricula, nueva_password, reset_token }) {
     const correoLimpio = sanitizarTexto(correo, 100).toLowerCase();
     const matriculaLimpia = sanitizarTexto(matricula, 20).toUpperCase();
     const nuevaPassword = String(nueva_password || '');
@@ -206,7 +229,26 @@ export const authService = {
       );
     }
 
+    const verif = verificacionesRecuperacion.get(Number(usuario.id));
+    if (!verif || verif.expiresAt < Date.now()) {
+      verificacionesRecuperacion.delete(Number(usuario.id));
+      throw new AppError(
+        'La verificación de recuperación ha expirado o no fue solicitada previamente.',
+        400,
+        'RECUPERACION_NO_VERIFICADA'
+      );
+    }
+
+    if (reset_token && String(reset_token) !== verif.token) {
+      throw new AppError(
+        'El token de restablecimiento no es válido.',
+        400,
+        'TOKEN_INVALIDO'
+      );
+    }
+
     await repo.actualizarUsuario(usuario.id, { password: nuevaPassword });
+    verificacionesRecuperacion.delete(Number(usuario.id));
 
     return {
       restablecido: true,
@@ -236,7 +278,7 @@ export const authService = {
         throw new AppError('Debe ingresar un correo electrónico válido.', 400, 'VALIDACION_PERFIL');
       }
     }
-    if (body.matricula !== undefined) {
+    if (body.matricula !== undefined && actual.rol === 'bibliotecario') {
       payload.matricula = sanitizarTexto(body.matricula, 20).toUpperCase();
       if (!payload.matricula) throw new AppError('La matrícula no puede estar vacía.', 400, 'VALIDACION_PERFIL');
     }
@@ -274,8 +316,8 @@ export const authService = {
     }
 
     const actualValido = usuarioConHash.password_hash
-      ? bcrypt.compareSync(String(password_actual), usuarioConHash.password_hash)
-      : String(password_actual) === 'Biblio2026!';
+      ? await bcrypt.compare(String(password_actual), usuarioConHash.password_hash)
+      : false;
 
     if (!actualValido) {
       throw new AppError(

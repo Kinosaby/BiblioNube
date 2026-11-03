@@ -2,7 +2,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../src/app.js';
 import { inicializarSupabase } from '../src/config/supabase.js';
-import { inicializarMongoDB } from '../src/config/mongodb.js';
+import { inicializarMongoDB, cerrarMongoDB } from '../src/config/mongodb.js';
 
 let server;
 let baseUrl;
@@ -44,6 +44,7 @@ after(async () => {
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
+  await cerrarMongoDB();
 });
 
 test('1. Estado de conexión del sistema', async () => {
@@ -176,6 +177,23 @@ test('6. Registrar alumno y consultar disponibilidad en catálogo', async () => 
   });
   assert.equal(detalleLibro.status, 200);
   assert.equal(detalleLibro.data.datos.ejemplares_disponibles, 2);
+
+  // Alumno no puede listar todos los préstamos (403)
+  const prestamosGlobalAlumno = await peticion('/api/prestamos', {
+    headers: { Authorization: `Bearer ${tokenAlumno}` }
+  });
+  assert.equal(prestamosGlobalAlumno.status, 403);
+
+  // Alumno puede registrar evento de actividad (201)
+  const actVisita = await peticion('/api/actividad', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tokenAlumno}` },
+    body: JSON.stringify({
+      tipo: 'visita',
+      detalle: { libro_id: libroCreadoId }
+    })
+  });
+  assert.equal(actVisita.status, 201);
 });
 
 test('7. Publicar reseña y respuesta en MongoDB', async () => {
@@ -228,12 +246,32 @@ test('8. Registrar préstamo, validar restricciones y registrar devolución', as
   assert.equal(prestamoOk.status, 201);
   prestamoCreadoId = prestamoOk.data.datos.id;
 
+  // Intentar crear un segundo préstamo sobre el mismo ejemplar activo debe devolver 409
+  const prestamoDuplicado = await peticion('/api/prestamos', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tokenBibliotecario}` },
+    body: JSON.stringify({
+      usuario_id: alumnoActivoId,
+      ejemplar_id: ejemplar1Id,
+      fecha_prestamo: '2026-11-03',
+      fecha_limite: '2026-11-15'
+    })
+  });
+  assert.equal(prestamoDuplicado.status, 409);
+
   const devOk = await peticion(`/api/prestamos/${prestamoCreadoId}/devolucion`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` }
   });
   assert.equal(devOk.status, 200);
   assert.equal(devOk.data.datos.estado, 'devuelto');
+
+  // Intentar devolver por segunda vez el mismo préstamo debe devolver 409
+  const devDuplicada = await peticion(`/api/prestamos/${prestamoCreadoId}/devolucion`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${tokenBibliotecario}` }
+  });
+  assert.equal(devDuplicada.status, 409);
 });
 
 test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio y restablecimiento de contraseña', async () => {

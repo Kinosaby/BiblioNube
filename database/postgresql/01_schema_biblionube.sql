@@ -192,6 +192,8 @@ WHERE estado = 'activo' AND fecha_devolucion IS NULL;
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol);
 CREATE INDEX IF NOT EXISTS idx_usuarios_activo ON usuarios(activo);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_categorias_nombre_lower ON categorias (LOWER(nombre));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_autores_nombre_lower ON autores (LOWER(nombre));
 CREATE INDEX IF NOT EXISTS idx_libros_titulo ON libros(titulo);
 CREATE INDEX IF NOT EXISTS idx_libros_categoria_id ON libros(categoria_id);
 CREATE INDEX IF NOT EXISTS idx_libros_autores_autor_id ON libros_autores(autor_id);

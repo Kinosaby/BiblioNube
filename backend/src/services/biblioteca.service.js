@@ -17,6 +17,7 @@ function formatearMesAnio(fechaISO) {
 
 export const bibliotecaService = {
   async enriquecerResenasConUsuarios(resenas) {
+    if (!Array.isArray(resenas) || resenas.length === 0) return [];
     const relRepo = getRelationalRepo();
     const usuarios = await relRepo.listarUsuarios();
     const mapUsuarios = Object.fromEntries(usuarios.map((u) => [Number(u.id), u]));
@@ -170,9 +171,10 @@ export const bibliotecaService = {
     const nonRelRepo = getNonRelationalRepo();
 
     // Validar integridad referencial cruzada PostgreSQL -> MongoDB
-    const [libro, usuario] = await Promise.all([
+    const [libro, usuario, resenasExistentes] = await Promise.all([
       relRepo.obtenerLibroPorId(libroId),
-      relRepo.obtenerUsuarioPorId(usuarioId)
+      relRepo.obtenerUsuarioPorId(usuarioId),
+      nonRelRepo.listarResenasPorLibro(libroId)
     ]);
 
     if (!libro) {
@@ -180,6 +182,13 @@ export const bibliotecaService = {
     }
     if (!usuario) {
       throw new AppError('No se puede publicar la reseña: el usuario no existe en PostgreSQL.', 404, 'USUARIO_NO_ENCONTRADO');
+    }
+
+    const yaPublico = (resenasExistentes || []).some(
+      (r) => Number(r.usuario_id) === Number(usuarioId)
+    );
+    if (yaPublico) {
+      throw new AppError('Ya has publicado una reseña para este libro.', 409, 'RESENA_DUPLICADA');
     }
 
     const creada = await nonRelRepo.crearResena({
@@ -407,7 +416,7 @@ export const bibliotecaService = {
     // 7. Préstamos recientes y próximos a vencer
     const prestamos_recientes = prestamos.slice(0, 8);
     const prestamos_proximos_vencer = prestamos
-      .filter((p) => p.estado === 'activo' && !p.vencido)
+      .filter((p) => p.estado === 'activo' && !p.vencido && p.proximo_a_vencer)
       .sort((a, b) => a.dias_restantes - b.dias_restantes)
       .slice(0, 6);
 
