@@ -57,17 +57,6 @@ export function AuthProvider({ children }) {
     setUsuario(null);
   };
 
-  const cambiarPerfilDemoRapido = async (rolDestino) => {
-    const credencial =
-      rolDestino === 'bibliotecario'
-        ? 'elena.vargas@biblionube.edu.mx'
-        : 'carlos.ramirez@alumno.biblionube.edu.mx';
-    return iniciarSesion({
-      identificador: credencial,
-      password: 'Biblio2026!'
-    });
-  };
-
   return (
     <AuthContext.Provider
       value={{
@@ -77,8 +66,7 @@ export function AuthProvider({ children }) {
         refrescarEstadoSistema,
         iniciarSesion,
         registrarAlumno,
-        cerrarSesion,
-        cambiarPerfilDemoRapido
+        cerrarSesion
       }}
     >
       {children}

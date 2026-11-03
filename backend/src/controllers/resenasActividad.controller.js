@@ -58,7 +58,7 @@ export const resenasActividadController = {
   async registrarActividad(req, res, next) {
     try {
       const validado = validarActividadPayload(req.body);
-      const usuarioId = req.usuario ? req.usuario.id : Number(req.body.usuario_id || 3);
+      const usuarioId = req.usuario ? req.usuario.id : Number(req.body.usuario_id || 1);
       const evento = await bibliotecaService.registrarActividad(usuarioId, validado);
       res.status(201).json({
         ok: true,

@@ -231,3 +231,10 @@ WHERE p.fecha_devolucion IS NULL
   AND p.estado = 'activo'
   AND p.fecha_limite < CURRENT_DATE
 ORDER BY dias_retraso DESC;
+
+-- =============================================================================
+-- 12. CUENTA ADMINISTRATIVA INICIAL (PARA PRIMER ACCESO AL SISTEMA)
+-- =============================================================================
+INSERT INTO usuarios (matricula, nombre, apellidos, correo, rol, activo)
+VALUES ('ADMIN-001', 'Administrador', 'Bibliotecario', 'admin@biblionube.edu.mx', 'bibliotecario', TRUE)
+ON CONFLICT (matricula) DO NOTHING;

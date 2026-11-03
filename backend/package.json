@@ -1,14 +1,13 @@
 {
   "name": "biblionube-backend",
   "version": "1.0.0",
-  "description": "API REST de BiblioNube con soporte híbrido PostgreSQL (Supabase) + MongoDB Atlas y Modo Demostración",
+  "description": "API REST de BiblioNube con soporte híbrido PostgreSQL (Supabase) + MongoDB Atlas",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --test tests/api.test.js",
-    "seed:mongo": "node src/utils/seedMongoAtlas.js"
+    "test": "node --test tests/api.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.48.1",

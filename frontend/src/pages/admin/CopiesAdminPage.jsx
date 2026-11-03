@@ -55,7 +55,7 @@ export default function CopiesAdminPage() {
     const primerLibroId = libros[0]?.id || '';
     setForm({
       libro_id: primerLibroId,
-      codigo_inventario: `INV-${primerLibroId || 1}-${Math.floor(100 + Math.random() * 900)}`,
+      codigo_inventario: '',
       estado: 'disponible'
     });
     setModalAbierto(true);

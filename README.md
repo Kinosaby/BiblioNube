@@ -38,11 +38,9 @@ BiblioNube/
 │   └── package.json
 ├── database/                 # Scripts de Bases de Datos
 │   ├── postgresql/
-│   │   ├── 01_schema_biblionube.sql          # Tablas, FKs, Triggers, Vista e Índice UNIQUE parcial
-│   │   └── 02_seed_demo.sql                  # Datos iniciales para PostgreSQL
+│   │   └── 01_schema_biblionube.sql          # Tablas, FKs, Triggers, Vista y cuenta inicial de administración
 │   └── mongodb/
-│       ├── 01_collections_validation.mongodb.js # Colecciones con $jsonSchema e índices
-│       └── 02_seed_demo.mongodb.js           # Datos iniciales para MongoDB Atlas
+│       └── 01_collections_validation.mongodb.js # Colecciones con $jsonSchema e índices
 ├── docs/                     # Documentación Técnica y Manuales
 │   ├── API_ENDPOINTS.md
 │   ├── GUIA_CONEXION_NUBE.md
@@ -70,9 +68,8 @@ npm run install:all
 
 ### 3. Configurar Variables de Entorno del Backend
 
-El archivo `backend/.env` ya está creado a partir de `backend/.env.example`.
-- Si dejas vacías las variables `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `MONGODB_URI`, el sistema arrancará automáticamente en **Modo Demostración** con el conjunto completo de datos académicos precargados.
-- Cuando agregues tus credenciales reales en `backend/.env`, el backend utilizará automáticamente Supabase y MongoDB Atlas sin modificar el código.
+El archivo `backend/.env` se configura a partir de `backend/.env.example`.
+- Cuando configures tus credenciales en `backend/.env`, el backend utilizará Supabase y MongoDB Atlas. Si están vacías, operará con el almacén local limpio.
 
 ### 4. Iniciar el Servidor Backend (Puerto 4000)
 
@@ -96,12 +93,13 @@ Abre en tu navegador: **`http://localhost:5173`**
 
 ---
 
-## Usuarios de Demostración
+## Cuenta Inicial de Administración
 
-| Rol | Correo / Matrícula | Contraseña |
+El sistema inicia limpio (sin libros, préstamos ni usuarios de prueba precargados) y cuenta únicamente con el usuario administrador inicial para comenzar la captura de datos reales:
+
+| Rol | Correo / Matrícula | Contraseña Inicial |
 | :--- | :--- | :--- |
-| **Bibliotecario** | `elena.vargas@biblionube.edu.mx` o `BIB-0001` | `Biblio2026!` |
-| **Alumno** | `carlos.ramirez@alumno.biblionube.edu.mx` o `ALU-202601` | `Biblio2026!` |
+| **Bibliotecario (Admin)** | `admin@biblionube.edu.mx` o `ADMIN-001` | `Biblio2026!` |
 
 ---
 

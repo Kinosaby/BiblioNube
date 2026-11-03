@@ -5,8 +5,6 @@ import {
   Lock,
   Mail,
   KeyRound,
-  ShieldCheck,
-  GraduationCap,
   ArrowLeft,
   CheckCircle2
 } from 'lucide-react';
@@ -79,17 +77,6 @@ export default function LoginPage() {
       notify(err.message, 'error');
     } finally {
       setCargando(false);
-    }
-  };
-
-  const rellenarDemo = (rol) => {
-    setModo('login');
-    if (rol === 'bibliotecario') {
-      setIdentificador('elena.vargas@biblionube.edu.mx');
-      setPassword('Biblio2026!');
-    } else {
-      setIdentificador('carlos.ramirez@alumno.biblionube.edu.mx');
-      setPassword('Biblio2026!');
     }
   };
 
@@ -194,7 +181,7 @@ export default function LoginPage() {
                         required
                         value={identificador}
                         onChange={(e) => setIdentificador(e.target.value)}
-                        placeholder="elena.vargas@biblionube.edu.mx o ALU-202601"
+                        placeholder="Correo institucional o matrícula"
                         className="w-full pl-9 pr-3.5 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
                       />
                     </div>
@@ -224,31 +211,6 @@ export default function LoginPage() {
                   >
                     {cargando ? 'Verificando credenciales...' : 'Ingresar al Sistema'}
                   </button>
-
-                  {/* Botones de autocompletado formal */}
-                  <div className="pt-4 mt-4 border-t border-slate-200 space-y-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                      Cargar credenciales de evaluación:
-                    </p>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => rellenarDemo('bibliotecario')}
-                        className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-sm border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#1b2a4a]" />
-                        Bibliotecario
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => rellenarDemo('alumno')}
-                        className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-sm border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
-                      >
-                        <GraduationCap className="w-3.5 h-3.5 text-[#2e5a44]" />
-                        Alumno
-                      </button>
-                    </div>
-                  </div>
                 </form>
               )}
 
@@ -266,7 +228,7 @@ export default function LoginPage() {
                       onChange={(e) =>
                         setFormRegistro({ ...formRegistro, matricula: e.target.value.toUpperCase() })
                       }
-                      placeholder="ALU-202699"
+                      placeholder="Matrícula escolar"
                       className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#1b2a4a]"
                     />
                   </div>
@@ -282,7 +244,7 @@ export default function LoginPage() {
                         maxLength={60}
                         value={formRegistro.nombre}
                         onChange={(e) => setFormRegistro({ ...formRegistro, nombre: e.target.value })}
-                        placeholder="Andrea"
+                        placeholder="Nombre(s)"
                         className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
                       />
                     </div>
@@ -298,7 +260,7 @@ export default function LoginPage() {
                         onChange={(e) =>
                           setFormRegistro({ ...formRegistro, apellidos: e.target.value })
                         }
-                        placeholder="López Vega"
+                        placeholder="Apellidos"
                         className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
                       />
                     </div>
@@ -314,7 +276,7 @@ export default function LoginPage() {
                       maxLength={100}
                       value={formRegistro.correo}
                       onChange={(e) => setFormRegistro({ ...formRegistro, correo: e.target.value })}
-                      placeholder="andrea.lopez@alumno.biblionube.edu.mx"
+                      placeholder="usuario@institucion.edu.mx"
                       className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
                     />
                   </div>
@@ -363,7 +325,7 @@ export default function LoginPage() {
                       required
                       value={correoRecuperar}
                       onChange={(e) => setCorreoRecuperar(e.target.value)}
-                      placeholder="carlos.ramirez@alumno.biblionube.edu.mx"
+                      placeholder="usuario@institucion.edu.mx"
                       className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm focus:outline-none focus:border-[#1b2a4a]"
                     />
                   </div>

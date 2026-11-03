@@ -5,26 +5,13 @@ import {
   BookOpen,
   Clock,
   LogOut,
-  ShieldCheck,
-  ArrowLeftRight
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useToast } from '../context/ToastContext.jsx';
 
 export default function StudentLayout() {
-  const { usuario, estadoSistema, cerrarSesion, cambiarPerfilDemoRapido } = useAuth();
-  const { notify } = useToast();
+  const { usuario, cerrarSesion } = useAuth();
   const navigate = useNavigate();
-
-  const handleCambiarABibliotecario = async () => {
-    try {
-      await cambiarPerfilDemoRapido('bibliotecario');
-      notify('Sesión cambiada al perfil de Bibliotecario (Elena Vargas).', 'info');
-      navigate('/admin/dashboard');
-    } catch (err) {
-      notify(err.message, 'error');
-    }
-  };
 
   return (
     <div className="min-h-screen bg-[#f4f5f7] flex flex-col">
@@ -33,9 +20,7 @@ export default function StudentLayout() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between">
           <span>Dirección General de Bibliotecas · Catálogo Público de Acceso en Línea (OPAC)</span>
           <span className="font-mono text-[10px] text-slate-400 hidden sm:inline">
-            {estadoSistema?.modo_demostracion
-              ? 'ENTORNO: DEMOSTRACIÓN ACADÉMICA'
-              : 'ENTORNO: NUBE HÍBRIDA CONECTADA'}
+            SERVICIOS DE INFORMACIÓN BIBLIOGRÁFICA
           </span>
         </div>
       </div>
@@ -103,15 +88,6 @@ export default function StudentLayout() {
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleCambiarABibliotecario}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-[#111c33] border border-slate-600 text-slate-200 hover:bg-slate-800 hover:text-white text-xs font-medium transition-colors cursor-pointer"
-            >
-              <ArrowLeftRight className="w-3.5 h-3.5 text-[#e2c785]" />
-              <span className="hidden sm:inline">Vista Bibliotecario</span>
-            </button>
-
             {usuario ? (
               <div className="flex items-center gap-3 pl-3 border-l border-slate-700">
                 <div className="text-right hidden sm:block">

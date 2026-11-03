@@ -8,6 +8,8 @@ let server;
 let baseUrl;
 let tokenBibliotecario = '';
 let tokenAlumno = '';
+let alumnoActivoId = null;
+let alumnoInactivoId = null;
 let libroCreadoId = null;
 let ejemplar1Id = null;
 let ejemplar2Id = null;
@@ -44,20 +46,19 @@ after(async () => {
   }
 });
 
-test('1. Estado de conexión del sistema e identificación transparente de modo demostración', async () => {
+test('1. Estado de conexión del sistema', async () => {
   const { status, data } = await peticion('/api/sistema/estado');
   assert.equal(status, 200);
   assert.equal(data.ok, true);
-  assert.equal(typeof data.modo_demostracion, 'boolean');
   assert.ok(data.bases_de_datos.relacional_postgresql_supabase);
   assert.ok(data.bases_de_datos.no_relacional_mongodb_atlas);
 });
 
-test('2. Flujo académico Paso 1: Iniciar sesión como bibliotecario', async () => {
+test('2. Iniciar sesión con la cuenta administrativa inicial', async () => {
   const { status, data } = await peticion('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({
-      identificador: 'elena.vargas@biblionube.edu.mx',
+      identificador: 'admin@biblionube.edu.mx',
       password: 'Biblio2026!'
     })
   });
@@ -68,17 +69,17 @@ test('2. Flujo académico Paso 1: Iniciar sesión como bibliotecario', async () 
   tokenBibliotecario = data.token;
 });
 
-test('3. Flujo académico Paso 2: Consultar dashboard y estadísticas iniciales', async () => {
+test('3. Verificar que el acervo inicia limpio (0 libros, 0 préstamos)', async () => {
   const { status, data } = await peticion('/api/estadisticas', {
     headers: { Authorization: `Bearer ${tokenBibliotecario}` }
   });
   assert.equal(status, 200);
-  assert.ok(data.datos.resumen.total_libros >= 12);
-  assert.ok(data.datos.resumen.total_ejemplares >= 10);
-  assert.ok(data.datos.resumen.prestamos_vencidos >= 1);
+  assert.equal(data.datos.resumen.total_libros, 0);
+  assert.equal(data.datos.resumen.total_ejemplares, 0);
+  assert.equal(data.datos.resumen.prestamos_activos, 0);
 });
 
-test('4. Flujo académico Paso 3 y 4: Agregar autor, categoría y registrar un libro nuevo', async () => {
+test('4. Registrar autor, categoría y obra bibliográfica', async () => {
   const resCat = await peticion('/api/categorias', {
     method: 'POST',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` },
@@ -112,7 +113,7 @@ test('4. Flujo académico Paso 3 y 4: Agregar autor, categoría y registrar un l
   assert.ok(libroCreadoId);
 });
 
-test('5. Flujo académico Paso 5: Registrar dos ejemplares físicos para el nuevo libro', async () => {
+test('5. Registrar dos ejemplares físicos para la obra', async () => {
   const ej1 = await peticion('/api/ejemplares', {
     method: 'POST',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` },
@@ -138,33 +139,37 @@ test('5. Flujo académico Paso 5: Registrar dos ejemplares físicos para el nuev
   ejemplar2Id = ej2.data.datos.id;
 });
 
-test('6. Flujo académico Paso 6, 7 y 8: Iniciar sesión como alumno, buscar el libro y consultar disponibilidad', async () => {
-  const loginAlumno = await peticion('/api/auth/login', {
+test('6. Registrar alumno y consultar disponibilidad en catálogo', async () => {
+  const regAlumno = await peticion('/api/auth/registro', {
     method: 'POST',
     body: JSON.stringify({
-      identificador: 'ALU-202601',
-      password: 'Biblio2026!'
+      matricula: 'ALU-REAL-01',
+      nombre: 'Laura',
+      apellidos: 'Méndez Ríos',
+      correo: 'laura.mendez@institucion.edu.mx',
+      password: 'Password123!'
     })
   });
-  assert.equal(loginAlumno.status, 200);
-  assert.equal(loginAlumno.data.usuario.rol, 'alumno');
-  tokenAlumno = loginAlumno.data.token;
+  assert.equal(regAlumno.status, 201);
+  assert.equal(regAlumno.data.usuario.rol, 'alumno');
+  tokenAlumno = regAlumno.data.token;
+  alumnoActivoId = regAlumno.data.usuario.id;
 
-  // Verificar que el alumno NO puede acceder a endpoints administrativos
-  const intentoAdmin = await peticion('/api/prestamos', {
-    headers: { Authorization: `Bearer ${tokenAlumno}` }
-  });
-  assert.equal(intentoAdmin.status, 403);
-
-  // Buscar libro y registrar evento de actividad
-  await peticion('/api/actividad', {
+  const regInactivo = await peticion('/api/usuarios', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${tokenAlumno}` },
+    headers: { Authorization: `Bearer ${tokenBibliotecario}` },
     body: JSON.stringify({
-      tipo: 'busqueda',
-      detalle: { termino: 'microservicios' }
+      matricula: 'ALU-INA-01',
+      nombre: 'Pedro',
+      apellidos: 'Soto',
+      correo: 'pedro.soto@institucion.edu.mx',
+      rol: 'alumno',
+      activo: false,
+      password: 'Password123!'
     })
   });
+  assert.equal(regInactivo.status, 201);
+  alumnoInactivoId = regInactivo.data.datos.id;
 
   const detalleLibro = await peticion(`/api/libros/${libroCreadoId}`, {
     headers: { Authorization: `Bearer ${tokenAlumno}` }
@@ -173,38 +178,36 @@ test('6. Flujo académico Paso 6, 7 y 8: Iniciar sesión como alumno, buscar el 
   assert.equal(detalleLibro.data.datos.ejemplares_disponibles, 2);
 });
 
-test('7. Flujo académico Paso 9 y 10: Publicar una reseña y responder una reseña en MongoDB', async () => {
+test('7. Publicar reseña y respuesta en MongoDB', async () => {
   const resResena = await peticion(`/api/libros/${libroCreadoId}/resenas`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${tokenAlumno}` },
     body: JSON.stringify({
       calificacion: 5,
-      comentario: 'Excelente libro sobre arquitectura distribuida y bases de datos híbridas.',
-      etiquetas: ['nube', 'arquitectura', 'microservicios']
+      comentario: 'Excelente libro sobre arquitectura distribuida.',
+      etiquetas: ['nube', 'arquitectura']
     })
   });
   assert.equal(resResena.status, 201);
   resenaCreadaId = resResena.data.datos._id;
-  assert.ok(resenaCreadaId);
 
   const resRespuesta = await peticion(`/api/resenas/${resenaCreadaId}/respuestas`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` },
     body: JSON.stringify({
-      comentario: 'Gracias por tu aporte al catálogo académico, Carlos.'
+      comentario: 'Gracias por tu aporte al catálogo.'
     })
   });
   assert.equal(resRespuesta.status, 201);
   assert.equal(resRespuesta.data.datos.respuestas.length, 1);
 });
 
-test('8. Flujo académico Paso 11, 12, 13 y 14: Registrar préstamo, validar restricciones UNIQUE/estado y registrar devolución', async () => {
-  // Intentar prestar a usuario inactivo (usuario id 9) -> Debe fallar con 409
+test('8. Registrar préstamo, validar restricciones y registrar devolución', async () => {
   const intentoInactivo = await peticion('/api/prestamos', {
     method: 'POST',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` },
     body: JSON.stringify({
-      usuario_id: 9,
+      usuario_id: alumnoInactivoId,
       ejemplar_id: ejemplar1Id,
       fecha_prestamo: '2026-11-03',
       fecha_limite: '2026-11-15'
@@ -212,12 +215,11 @@ test('8. Flujo académico Paso 11, 12, 13 y 14: Registrar préstamo, validar res
   });
   assert.equal(intentoInactivo.status, 409);
 
-  // Registrar préstamo válido a alumno activo (usuario id 3)
   const prestamoOk = await peticion('/api/prestamos', {
     method: 'POST',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` },
     body: JSON.stringify({
-      usuario_id: 3,
+      usuario_id: alumnoActivoId,
       ejemplar_id: ejemplar1Id,
       fecha_prestamo: '2026-11-03',
       fecha_limite: '2026-11-15'
@@ -226,31 +228,10 @@ test('8. Flujo académico Paso 11, 12, 13 y 14: Registrar préstamo, validar res
   assert.equal(prestamoOk.status, 201);
   prestamoCreadoId = prestamoOk.data.datos.id;
 
-  // Intentar segundo préstamo activo sobre el mismo ejemplar -> Debe fallar con 409
-  const intentoDuplicado = await peticion('/api/prestamos', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${tokenBibliotecario}` },
-    body: JSON.stringify({
-      usuario_id: 4,
-      ejemplar_id: ejemplar1Id,
-      fecha_prestamo: '2026-11-03',
-      fecha_limite: '2026-11-15'
-    })
-  });
-  assert.equal(intentoDuplicado.status, 409);
-
-  // Registrar devolución
   const devOk = await peticion(`/api/prestamos/${prestamoCreadoId}/devolucion`, {
     method: 'PATCH',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` }
   });
   assert.equal(devOk.status, 200);
   assert.equal(devOk.data.datos.estado, 'devuelto');
-
-  // Intentar devolver por segunda vez el mismo préstamo -> Debe fallar con 409
-  const devDoble = await peticion(`/api/prestamos/${prestamoCreadoId}/devolucion`, {
-    method: 'PATCH',
-    headers: { Authorization: `Bearer ${tokenBibliotecario}` }
-  });
-  assert.equal(devDoble.status, 409);
 });

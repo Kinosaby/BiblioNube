@@ -61,13 +61,13 @@ export default function UsersAdminPage() {
   const abrirModalNuevo = () => {
     setUsuarioEditando(null);
     setForm({
-      matricula: `ALU-2026${Math.floor(10 + Math.random() * 89)}`,
+      matricula: '',
       nombre: '',
       apellidos: '',
       correo: '',
       rol: 'alumno',
       activo: true,
-      password: 'Biblio2026!'
+      password: ''
     });
     setModalAbierto(true);
   };
@@ -365,6 +365,23 @@ export default function UsersAdminPage() {
                   maxLength={100}
                   value={form.correo}
                   onChange={(e) => setForm({ ...form, correo: e.target.value })}
+                  className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  {usuarioEditando
+                    ? 'Nueva Contraseña (dejar vacío para conservar actual)'
+                    : 'Contraseña de Acceso * (mín. 6 caracteres)'}
+                </label>
+                <input
+                  type="password"
+                  required={!usuarioEditando}
+                  minLength={6}
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  placeholder="••••••••"
                   className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm"
                 />
               </div>
