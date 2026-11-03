@@ -1,0 +1,21 @@
+# Dependencias
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Compilados y cachés
+dist/
+frontend/dist/
+.vite/
+
+# Variables de entorno locales (se conserva .env.example)
+.env
+.env.local
+backend/.env
+frontend/.env
+
+# Logs y archivos temporales del sistema
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

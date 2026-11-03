@@ -1,0 +1,245 @@
+import { AppError } from '../utils/errors.js';
+
+export function sanitizarTexto(valor, maxLen = 500) {
+  if (valor === undefined || valor === null) return '';
+  return String(valor)
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+export function validarLibroPayload(body, esActualizacion = false) {
+  const errores = [];
+
+  const titulo = sanitizarTexto(body.titulo, 200);
+  if (!esActualizacion || body.titulo !== undefined) {
+    if (!titulo) errores.push('El campo titulo es obligatorio (máximo 200 caracteres).');
+  }
+
+  let isbn = body.isbn !== undefined && body.isbn !== null && String(body.isbn).trim() !== ''
+    ? String(body.isbn).replace(/[-\s]/g, '').trim()
+    : null;
+
+  if (isbn !== null && !/^[0-9]{10}([0-9]{3})?$/.test(isbn)) {
+    errores.push('El ISBN debe contener exactamente 10 o 13 dígitos numéricos sin guiones.');
+  }
+
+  const editorial =
+    body.editorial !== undefined && body.editorial !== null && String(body.editorial).trim() !== ''
+      ? sanitizarTexto(body.editorial, 100)
+      : null;
+
+  let anio_publicacion = null;
+  if (body.anio_publicacion !== undefined && body.anio_publicacion !== null && String(body.anio_publicacion).trim() !== '') {
+    anio_publicacion = Number(body.anio_publicacion);
+    const anioActual = new Date().getFullYear() + 1;
+    if (!Number.isInteger(anio_publicacion) || anio_publicacion < 1450 || anio_publicacion > anioActual) {
+      errores.push(`El año de publicación debe ser un número entero entre 1450 y ${anioActual}.`);
+    }
+  }
+
+  let categoria_id = body.categoria_id !== undefined ? Number(body.categoria_id) : undefined;
+  if (!esActualizacion || body.categoria_id !== undefined) {
+    if (!Number.isInteger(categoria_id) || categoria_id <= 0) {
+      errores.push('Debe seleccionar una categoría válida (categoria_id).');
+    }
+  }
+
+  let autores_ids = undefined;
+  if (body.autores_ids !== undefined || body.autores !== undefined) {
+    const rawAutores = Array.isArray(body.autores_ids)
+      ? body.autores_ids
+      : Array.isArray(body.autores)
+      ? body.autores.map((a) => (typeof a === 'object' ? a.id : a))
+      : [];
+    autores_ids = [...new Set(rawAutores.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+    if (autores_ids.length === 0) {
+      errores.push('El libro debe tener al menos un autor asignado.');
+    }
+  } else if (!esActualizacion) {
+    errores.push('El libro debe tener al menos un autor asignado (autores_ids).');
+  }
+
+  if (errores.length > 0) {
+    throw new AppError(errores.join(' '), 400, 'VALIDACION_LIBRO', errores);
+  }
+
+  return {
+    isbn,
+    titulo,
+    editorial,
+    anio_publicacion,
+    categoria_id,
+    autores_ids
+  };
+}
+
+export function validarEjemplarPayload(body, esActualizacion = false) {
+  const estadosPermitidos = ['disponible', 'prestado', 'mantenimiento', 'baja'];
+  const errores = [];
+
+  const libro_id = body.libro_id !== undefined ? Number(body.libro_id) : undefined;
+  if (!esActualizacion && (!Number.isInteger(libro_id) || libro_id <= 0)) {
+    errores.push('El campo libro_id es obligatorio y debe ser un entero positivo.');
+  }
+
+  const codigo_inventario =
+    body.codigo_inventario !== undefined
+      ? sanitizarTexto(body.codigo_inventario, 20).toUpperCase()
+      : undefined;
+  if (!esActualizacion && !codigo_inventario) {
+    errores.push('El campo codigo_inventario es obligatorio (máximo 20 caracteres).');
+  }
+
+  const estado = body.estado !== undefined ? String(body.estado).trim().toLowerCase() : (esActualizacion ? undefined : 'disponible');
+  if (estado !== undefined && !estadosPermitidos.includes(estado)) {
+    errores.push(`El estado del ejemplar debe ser uno de: ${estadosPermitidos.join(', ')}.`);
+  }
+
+  if (errores.length > 0) {
+    throw new AppError(errores.join(' '), 400, 'VALIDACION_EJEMPLAR', errores);
+  }
+
+  return { libro_id, codigo_inventario, estado };
+}
+
+export function validarPrestamoPayload(body) {
+  const errores = [];
+  const usuario_id = Number(body.usuario_id);
+  const ejemplar_id = Number(body.ejemplar_id);
+  const fecha_prestamo = sanitizarTexto(body.fecha_prestamo, 10);
+  const fecha_limite = sanitizarTexto(body.fecha_limite, 10);
+
+  if (!Number.isInteger(usuario_id) || usuario_id <= 0) {
+    errores.push('Debe seleccionar un usuario válido (usuario_id).');
+  }
+  if (!Number.isInteger(ejemplar_id) || ejemplar_id <= 0) {
+    errores.push('Debe seleccionar un ejemplar válido (ejemplar_id).');
+  }
+
+  const regexFecha = /^\d{4}-\d{2}-\d{2}$/;
+  if (!regexFecha.test(fecha_prestamo)) {
+    errores.push('La fecha_prestamo debe tener formato YYYY-MM-DD.');
+  }
+  if (!regexFecha.test(fecha_limite)) {
+    errores.push('La fecha_limite debe tener formato YYYY-MM-DD.');
+  }
+
+  if (regexFecha.test(fecha_prestamo) && regexFecha.test(fecha_limite)) {
+    if (fecha_limite <= fecha_prestamo) {
+      errores.push('La fecha límite de devolución (fecha_limite) debe ser posterior a la fecha del préstamo (fecha_prestamo).');
+    }
+  }
+
+  if (errores.length > 0) {
+    throw new AppError(errores.join(' '), 400, 'VALIDACION_PRESTAMO', errores);
+  }
+
+  return { usuario_id, ejemplar_id, fecha_prestamo, fecha_limite };
+}
+
+export function validarUsuarioPayload(body, esActualizacion = false) {
+  const errores = [];
+  const rolesPermitidos = ['alumno', 'bibliotecario'];
+
+  const matricula = body.matricula !== undefined ? sanitizarTexto(body.matricula, 20).toUpperCase() : undefined;
+  const nombre = body.nombre !== undefined ? sanitizarTexto(body.nombre, 60) : undefined;
+  const apellidos = body.apellidos !== undefined ? sanitizarTexto(body.apellidos, 80) : undefined;
+  const correo = body.correo !== undefined ? sanitizarTexto(body.correo, 100).toLowerCase() : undefined;
+  const rol = body.rol !== undefined ? String(body.rol).trim().toLowerCase() : (esActualizacion ? undefined : 'alumno');
+  const activo = body.activo !== undefined ? Boolean(body.activo) : (esActualizacion ? undefined : true);
+  const password = body.password !== undefined ? String(body.password) : undefined;
+
+  if (!esActualizacion) {
+    if (!matricula) errores.push('La matrícula es obligatoria (máximo 20 caracteres).');
+    if (!nombre) errores.push('El nombre es obligatorio (máximo 60 caracteres).');
+    if (!apellidos) errores.push('Los apellidos son obligatorios (máximo 80 caracteres).');
+    if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      errores.push('Debe proporcionar un correo electrónico institucional válido.');
+    }
+  } else {
+    if (correo !== undefined && (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo))) {
+      errores.push('El correo electrónico proporcionado no es válido.');
+    }
+  }
+
+  if (rol !== undefined && !rolesPermitidos.includes(rol)) {
+    errores.push('El rol debe ser alumno o bibliotecario.');
+  }
+
+  if (errores.length > 0) {
+    throw new AppError(errores.join(' '), 400, 'VALIDACION_USUARIO', errores);
+  }
+
+  return { matricula, nombre, apellidos, correo, rol, activo, password };
+}
+
+export function validarResenaPayload(body) {
+  const errores = [];
+  const calificacion = Number(body.calificacion);
+  const comentario = sanitizarTexto(body.comentario, 1050);
+
+  if (!Number.isInteger(calificacion) || calificacion < 1 || calificacion > 5) {
+    errores.push('La calificación debe ser un número entero entre 1 y 5.');
+  }
+  if (!comentario) {
+    errores.push('El comentario de la reseña es obligatorio.');
+  } else if (comentario.length > 1000) {
+    errores.push('El comentario no puede exceder los 1000 caracteres.');
+  }
+
+  let etiquetas = [];
+  if (Array.isArray(body.etiquetas)) {
+    etiquetas = body.etiquetas
+      .map((t) => sanitizarTexto(t, 40).toLowerCase())
+      .filter(Boolean)
+      .slice(0, 8);
+  } else if (typeof body.etiquetas === 'string' && body.etiquetas.trim()) {
+    etiquetas = body.etiquetas
+      .split(',')
+      .map((t) => sanitizarTexto(t, 40).toLowerCase())
+      .filter(Boolean)
+      .slice(0, 8);
+  }
+
+  if (errores.length > 0) {
+    throw new AppError(errores.join(' '), 400, 'VALIDACION_RESENA', errores);
+  }
+
+  return { calificacion, comentario, etiquetas };
+}
+
+export function validarRespuestaResenaPayload(body) {
+  const comentario = sanitizarTexto(body.comentario, 1050);
+  if (!comentario) {
+    throw new AppError('El comentario de la respuesta es obligatorio.', 400, 'VALIDACION_RESPUESTA');
+  }
+  if (comentario.length > 1000) {
+    throw new AppError('La respuesta no puede exceder los 1000 caracteres.', 400, 'VALIDACION_RESPUESTA');
+  }
+  return { comentario };
+}
+
+export function validarActividadPayload(body) {
+  const tiposPermitidos = ['busqueda', 'visita'];
+  const tipo = String(body.tipo || '').trim().toLowerCase();
+
+  if (!tiposPermitidos.includes(tipo)) {
+    throw new AppError('El tipo de actividad debe ser busqueda o visita.', 400, 'VALIDACION_ACTIVIDAD');
+  }
+
+  const detalle = body.detalle || {};
+  if (tipo === 'busqueda') {
+    const termino = sanitizarTexto(detalle.termino, 120);
+    if (!termino) {
+      throw new AppError('Para actividad de tipo busqueda se requiere detalle.termino.', 400, 'VALIDACION_ACTIVIDAD');
+    }
+    return { tipo, detalle: { termino } };
+  } else {
+    const libro_id = Number(detalle.libro_id);
+    if (!Number.isInteger(libro_id) || libro_id <= 0) {
+      throw new AppError('Para actividad de tipo visita se requiere detalle.libro_id válido.', 400, 'VALIDACION_ACTIVIDAD');
+    }
+    return { tipo, detalle: { libro_id } };
+  }
+}
