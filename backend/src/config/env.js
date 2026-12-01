@@ -29,7 +29,10 @@ export const env = {
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '12h',
   CORS_ORIGIN: process.env.CORS_ORIGIN || '*',
 
-  SUPABASE_URL: (process.env.SUPABASE_URL || '').trim(),
+  SUPABASE_URL: (process.env.SUPABASE_URL || '')
+    .trim()
+    .replace(/\/rest\/v1\/?$/i, '')
+    .replace(/\/+$/, ''),
   SUPABASE_ANON_KEY: (process.env.SUPABASE_ANON_KEY || '').trim(),
   SUPABASE_SERVICE_ROLE_KEY: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim(),
 
