@@ -16,14 +16,19 @@ let estadoSupabase = {
 
 async function asegurarAdminInicialSupabase(client) {
   try {
-    const { count, error } = await client
+    const { count, error: errCount } = await client
       .from('usuarios')
       .select('id', { count: 'exact', head: true })
       .eq('rol', 'bibliotecario');
 
-    if (!error && (count === 0 || count === null)) {
+    if (errCount) {
+      console.warn('[BiblioNube Supabase] No se pudo verificar la cuenta administrativa inicial:', errCount.message);
+      return;
+    }
+
+    if (count === 0 || count === null) {
       const password_hash = bcrypt.hashSync('Biblio2026!', 10);
-      await client.from('usuarios').upsert(
+      const { error: errUpsert } = await client.from('usuarios').upsert(
         [
           {
             matricula: 'ADMIN-001',
@@ -37,24 +42,35 @@ async function asegurarAdminInicialSupabase(client) {
         ],
         { onConflict: 'matricula' }
       );
+      if (errUpsert) {
+        console.warn('[BiblioNube Supabase] No se pudo crear la cuenta ADMIN-001:', errUpsert.message);
+      }
       return;
     }
 
-    const { data: adminInicial } = await client
+    const { data: adminInicial, error: errAdmin } = await client
       .from('usuarios')
       .select('id, password_hash')
       .eq('matricula', 'ADMIN-001')
       .maybeSingle();
 
+    if (errAdmin) {
+      console.warn('[BiblioNube Supabase] Error al consultar ADMIN-001:', errAdmin.message);
+      return;
+    }
+
     if (adminInicial && !adminInicial.password_hash) {
       const password_hash = bcrypt.hashSync('Biblio2026!', 10);
-      await client
+      const { error: errUpdate } = await client
         .from('usuarios')
         .update({ password_hash })
         .eq('id', adminInicial.id);
+      if (errUpdate) {
+        console.warn('[BiblioNube Supabase] No se pudo asignar password_hash a ADMIN-001:', errUpdate.message);
+      }
     }
-  } catch {
-    // Continuar sin interrumpir el arranque si la tabla aún no permite inserción
+  } catch (err) {
+    console.warn('[BiblioNube Supabase] Error inesperado al verificar cuenta ADMIN-001:', err.message);
   }
 }
 
@@ -74,6 +90,12 @@ export async function inicializarSupabase() {
     estadoSupabase.configurado = true;
     const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY;
 
+    if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.warn(
+        '[BiblioNube Supabase] Advertencia: SUPABASE_SERVICE_ROLE_KEY no está definida; si RLS está activo, la llave anon no podrá operar las tablas.'
+      );
+    }
+
     supabaseAdmin = createClient(env.SUPABASE_URL, key, {
       auth: {
         persistSession: false,
@@ -92,13 +114,17 @@ export async function inicializarSupabase() {
       supabasePublic = supabaseAdmin;
     }
 
-    // Prueba real de conectividad contra la tabla usuarios
-    const { error } = await supabaseAdmin.from('usuarios').select('id').limit(1);
+    // Prueba real de conectividad verificando tablas núcleo del esquema
+    const [resUsuarios, resPrestamos] = await Promise.all([
+      supabaseAdmin.from('usuarios').select('id').limit(1),
+      supabaseAdmin.from('prestamos').select('id').limit(1)
+    ]);
 
-    if (error) {
+    const errorEsquema = resUsuarios.error || resPrestamos.error;
+    if (errorEsquema) {
       estadoSupabase.conectado = false;
       estadoSupabase.estado = 'error_conexion';
-      estadoSupabase.mensaje = `Error al verificar tablas en Supabase PostgreSQL: ${error.message}`;
+      estadoSupabase.mensaje = `Error al verificar tablas en Supabase PostgreSQL: ${errorEsquema.message}`;
       return estadoSupabase;
     }
 

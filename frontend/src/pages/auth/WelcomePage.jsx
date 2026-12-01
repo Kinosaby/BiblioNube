@@ -190,8 +190,20 @@ export default function WelcomePage() {
                     Infraestructura de Base de Datos
                   </h2>
                 </div>
-                <span className="px-2 py-0.5 rounded-sm text-[10px] font-mono font-semibold uppercase bg-white border border-slate-300 text-slate-800">
-                  {pgEstado?.conectado && mongoEstado?.conectado ? 'Nube Conectada' : 'Almacenamiento Local'}
+                <span
+                  className={`px-2 py-0.5 rounded-sm text-[10px] font-mono font-semibold uppercase border ${
+                    pgEstado?.estado === 'error_conexion' || mongoEstado?.estado === 'error_conexion'
+                      ? 'bg-red-50 border-red-300 text-red-900'
+                      : pgEstado?.conectado && mongoEstado?.conectado
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                      : 'bg-white border-slate-300 text-slate-800'
+                  }`}
+                >
+                  {pgEstado?.estado === 'error_conexion' || mongoEstado?.estado === 'error_conexion'
+                    ? 'Error de Conexión'
+                    : pgEstado?.conectado && mongoEstado?.conectado
+                    ? 'Nube Conectada'
+                    : 'Almacenamiento Local'}
                 </span>
               </div>
 
@@ -201,8 +213,20 @@ export default function WelcomePage() {
                     <span className="font-bold text-slate-900">
                       1. Motor Relacional · PostgreSQL (Supabase)
                     </span>
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 border border-slate-300 text-slate-700">
-                      {pgEstado?.conectado ? 'CONECTADO' : 'OPERATIVO'}
+                    <span
+                      className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm border ${
+                        pgEstado?.conectado
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                          : pgEstado?.estado === 'error_conexion'
+                          ? 'bg-red-50 border-red-300 text-red-900'
+                          : 'bg-slate-100 border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      {pgEstado?.conectado
+                        ? 'CONECTADO'
+                        : pgEstado?.estado === 'error_conexion'
+                        ? 'ERROR DE CONEXIÓN'
+                        : 'LOCAL'}
                     </span>
                   </div>
                   <p className="text-slate-600 text-[11px] leading-relaxed">
@@ -217,8 +241,20 @@ export default function WelcomePage() {
                     <span className="font-bold text-slate-900">
                       2. Motor Documental · MongoDB Atlas
                     </span>
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-100 border border-slate-300 text-slate-700">
-                      {mongoEstado?.conectado ? 'CONECTADO' : 'OPERATIVO'}
+                    <span
+                      className={`font-mono text-[10px] px-1.5 py-0.5 rounded-sm border ${
+                        mongoEstado?.conectado
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                          : mongoEstado?.estado === 'error_conexion'
+                          ? 'bg-red-50 border-red-300 text-red-900'
+                          : 'bg-slate-100 border-slate-300 text-slate-700'
+                      }`}
+                    >
+                      {mongoEstado?.conectado
+                        ? 'CONECTADO'
+                        : mongoEstado?.estado === 'error_conexion'
+                        ? 'ERROR DE CONEXIÓN'
+                        : 'LOCAL'}
                     </span>
                   </div>
                   <p className="text-slate-600 text-[11px] leading-relaxed">

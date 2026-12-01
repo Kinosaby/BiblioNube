@@ -12,12 +12,14 @@ El sistema **BiblioNube** cuenta con una arquitectura desacoplada por repositori
    - `database/postgresql/01_schema_biblionube.sql`
    Este script configura de forma integral el esquema relacional:
    - Crea las 7 tablas (`usuarios`, `categorias`, `autores`, `libros`, `libros_autores`, `ejemplares` y `prestamos`), sus claves foráneas (`FOREIGN KEY`), restricciones de dominio (`CHECK`) y triggers de auditoría (`actualizado_en`).
-   - Crea el índice `UNIQUE` parcial `idx_uq_prestamos_ejemplar_activo` sobre préstamos activos y la vista `vista_prestamos_vencidos` para el cálculo dinámico de retrasos.
-   - Inserta automáticamente la cuenta administrativa inicial (`ADMIN-001` / `admin@biblionube.edu.mx`, rol `bibliotecario`) para el primer acceso al sistema.
-4. Dirígete a **Project Settings → API** en Supabase y copia:
+   - Crea el índice `UNIQUE` parcial `idx_uq_prestamos_ejemplar_activo` sobre préstamos activos, habilita Row Level Security (RLS) en las tablas y crea la vista `vista_prestamos_vencidos` para el cálculo dinámico de retrasos.
+   - Inserta automáticamente la cuenta administrativa inicial (`ADMIN-001` / `admin@biblionube.edu.mx`, contraseña inicial `Biblio2026!`, rol `bibliotecario`) para el primer acceso al sistema.
+4. Para verificar datos, relaciones y restricciones durante una revisión en el SQL Editor, puedes ejecutar los bloques del archivo:
+   - `database/postgresql/02_consultas_verificacion.sql`
+5. Dirígete a **Project Settings → API** (o **Data API / API Keys**) en Supabase y copia:
    - **Project URL** → `SUPABASE_URL`
    - **anon public key** → `SUPABASE_ANON_KEY`
-   - **service_role secret key** → `SUPABASE_SERVICE_ROLE_KEY`
+   - **service_role secret key** → `SUPABASE_SERVICE_ROLE_KEY` (obligatoria para operar las tablas con RLS habilitado desde el backend)
 
 ---
 

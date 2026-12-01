@@ -35,6 +35,8 @@ export async function apiRequest(endpoint, options = {}) {
   if (!response.ok || payload?.ok === false) {
     if (
       endpoint !== '/auth/login' &&
+      endpoint !== '/auth/cambiar-password' &&
+      payload?.codigo !== 'PASSWORD_ACTUAL_INCORRECTO' &&
       (response.status === 401 || payload?.codigo === 'CUENTA_INACTIVA')
     ) {
       guardarToken('');
@@ -54,8 +56,7 @@ export async function apiRequest(endpoint, options = {}) {
 
 export const api = {
   sistema: {
-    obtenerEstado: () => apiRequest('/sistema/estado'),
-    reiniciarDemo: () => apiRequest('/sistema/reiniciar-demo', { method: 'POST' })
+    obtenerEstado: () => apiRequest('/sistema/estado')
   },
   auth: {
     login: (credenciales) =>

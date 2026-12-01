@@ -225,7 +225,14 @@ export default function UsersAdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {usuarios.map((u) => (
+                {usuarios.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 px-4 text-center text-xs text-slate-500">
+                      No se encontraron usuarios que coincidan con los filtros seleccionados.
+                    </td>
+                  </tr>
+                ) : (
+                  usuarios.map((u) => (
                   <tr key={u.id} className="hover:bg-slate-50">
                     <td className="py-3 px-4 font-mono font-bold text-slate-900">
                       {u.matricula}
@@ -291,7 +298,8 @@ export default function UsersAdminPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                ))
+                )}
               </tbody>
             </table>
           </div>

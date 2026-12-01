@@ -37,8 +37,10 @@ export default function AdminLayout() {
     { to: '/admin/estadisticas', label: 'Informes y Estadísticas', icon: BarChart3 }
   ];
 
-  const pgConectado = estadoSistema?.bases_de_datos?.relacional_postgresql_supabase?.conectado;
-  const mongoConectado = estadoSistema?.bases_de_datos?.no_relacional_mongodb_atlas?.conectado;
+  const pgInfo = estadoSistema?.bases_de_datos?.relacional_postgresql_supabase;
+  const mongoInfo = estadoSistema?.bases_de_datos?.no_relacional_mongodb_atlas;
+  const pgConectado = pgInfo?.conectado;
+  const mongoConectado = mongoInfo?.conectado;
 
   return (
     <div className="min-h-screen bg-[#f4f5f7] flex">
@@ -131,14 +133,34 @@ export default function AdminLayout() {
           </div>
           <div className="flex items-center justify-between text-slate-400">
             <span>PostgreSQL (Relacional):</span>
-            <span className="font-mono text-slate-200">
-              {pgConectado ? 'En línea' : 'Local'}
+            <span
+              className={`font-mono ${
+                pgInfo?.estado === 'error_conexion'
+                  ? 'text-red-400'
+                  : pgConectado
+                  ? 'text-emerald-300'
+                  : 'text-slate-200'
+              }`}
+            >
+              {pgInfo?.estado === 'error_conexion' ? 'Error' : pgConectado ? 'En línea' : 'Local'}
             </span>
           </div>
           <div className="flex items-center justify-between text-slate-400">
             <span>MongoDB (Documental):</span>
-            <span className="font-mono text-slate-200">
-              {mongoConectado ? 'En línea' : 'Local'}
+            <span
+              className={`font-mono ${
+                mongoInfo?.estado === 'error_conexion'
+                  ? 'text-red-400'
+                  : mongoConectado
+                  ? 'text-emerald-300'
+                  : 'text-slate-200'
+              }`}
+            >
+              {mongoInfo?.estado === 'error_conexion'
+                ? 'Error'
+                : mongoConectado
+                ? 'En línea'
+                : 'Local'}
             </span>
           </div>
         </div>

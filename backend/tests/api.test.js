@@ -1,8 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../src/app.js';
-import { inicializarSupabase } from '../src/config/supabase.js';
-import { inicializarMongoDB, cerrarMongoDB } from '../src/config/mongodb.js';
 
 let server;
 let baseUrl;
@@ -29,8 +27,6 @@ async function peticion(ruta, opciones = {}) {
 }
 
 before(async () => {
-  await inicializarSupabase();
-  await inicializarMongoDB();
   await new Promise((resolve) => {
     server = app.listen(0, () => {
       const addr = server.address();
@@ -44,7 +40,6 @@ after(async () => {
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
-  await cerrarMongoDB();
 });
 
 test('1. Estado de conexión del sistema', async () => {
@@ -297,6 +292,30 @@ test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio 
   assert.equal(actPerfil.status, 200);
   assert.equal(actPerfil.data.usuario.nombre, 'Laura Elena');
 
+  // Intentar registrar un ejemplar manualmente con estado 'prestado' debe fallar (409)
+  const ejPrestadoManual = await peticion('/api/ejemplares', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tokenBibliotecario}` },
+    body: JSON.stringify({
+      libro_id: libroCreadoId,
+      codigo_inventario: 'INV-MIC-999',
+      estado: 'prestado'
+    })
+  });
+  assert.equal(ejPrestadoManual.status, 409);
+
+  // Intentar cambiar contraseña con clave actual incorrecta debe devolver 401 específico
+  const cambioFallido = await peticion('/api/auth/cambiar-password', {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${loginMat.data.token}` },
+    body: JSON.stringify({
+      password_actual: 'ClaveIncorrecta999!',
+      nueva_password: 'OtraPassword456!'
+    })
+  });
+  assert.equal(cambioFallido.status, 401);
+  assert.equal(cambioFallido.data.codigo, 'PASSWORD_ACTUAL_INCORRECTO');
+
   // Cambiar contraseña desde sesión activa
   const cambioPass = await peticion('/api/auth/cambiar-password', {
     method: 'PUT',
@@ -318,13 +337,26 @@ test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio 
   });
   assert.equal(verifRec.status, 200);
   assert.equal(verifRec.data.verificado, true);
+  assert.ok(verifRec.data.reset_token);
+
+  // Intentar restablecer sin reset_token debe ser rechazado (400)
+  const restSinToken = await peticion('/api/auth/restablecer-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      correo: 'laura.mendez@institucion.edu.mx',
+      matricula: 'ALU-REAL-01',
+      nueva_password: 'ClaveSinToken789!'
+    })
+  });
+  assert.equal(restSinToken.status, 400);
 
   const restPass = await peticion('/api/auth/restablecer-password', {
     method: 'POST',
     body: JSON.stringify({
       correo: 'laura.mendez@institucion.edu.mx',
       matricula: 'ALU-REAL-01',
-      nueva_password: 'ClaveRestablecida789!'
+      nueva_password: 'ClaveRestablecida789!',
+      reset_token: verifRec.data.reset_token
     })
   });
   assert.equal(restPass.status, 200);

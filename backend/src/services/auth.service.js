@@ -2,7 +2,6 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
-import { getEstadoSupabase, getSupabaseAuthClient } from '../config/supabase.js';
 import { getRelationalRepo } from '../repositories/index.js';
 import { AppError } from '../utils/errors.js';
 import { validarUsuarioPayload, sanitizarTexto } from '../validators/schemas.js';
@@ -63,7 +62,6 @@ export const authService = {
       );
     }
 
-    // Sin hash almacenado no se permite acceso (se eliminó la contraseña maestra de respaldo).
     const passwordValido = usuario.password_hash
       ? await bcrypt.compare(String(password), usuario.password_hash)
       : false;
@@ -74,15 +72,6 @@ export const authService = {
         401,
         'CREDENCIALES_INVALIDAS'
       );
-    }
-
-    // Si el usuario aún no tenía hash persistido en la BD, guardar el hash automáticamente
-    if (!usuario.password_hash) {
-      try {
-        await repo.actualizarUsuario(usuario.id, { password: String(password) });
-      } catch {
-        // Ignorar si falla actualización silenciosa de hash
-      }
     }
 
     const { password_hash, ...usuarioPublico } = usuario;
@@ -162,18 +151,6 @@ export const authService = {
       );
     }
 
-    const estadoSupa = getEstadoSupabase();
-    if (estadoSupa.conectado) {
-      const supabaseAuth = getSupabaseAuthClient();
-      if (supabaseAuth?.auth?.resetPasswordForEmail) {
-        try {
-          await supabaseAuth.auth.resetPasswordForEmail(correoLimpio);
-        } catch {
-          // Continuar con el flujo de restablecimiento directo si Supabase Auth no tiene correo configurado
-        }
-      }
-    }
-
     const token = crypto.randomBytes(24).toString('hex');
     verificacionesRecuperacion.set(Number(usuario.id), {
       token,
@@ -239,9 +216,9 @@ export const authService = {
       );
     }
 
-    if (reset_token && String(reset_token) !== verif.token) {
+    if (!reset_token || String(reset_token) !== verif.token) {
       throw new AppError(
-        'El token de restablecimiento no es válido.',
+        'El token de restablecimiento es obligatorio y debe coincidir con la verificación previa.',
         400,
         'TOKEN_INVALIDO'
       );

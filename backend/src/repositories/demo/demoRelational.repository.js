@@ -563,6 +563,14 @@ export const demoRelationalRepository = {
   },
 
   async crearEjemplar(datos) {
+    if (datos.estado === 'prestado') {
+      throw new AppError(
+        'No se puede registrar un ejemplar directamente en estado "prestado". Debe asignarse mediante un préstamo.',
+        409,
+        'ESTADO_PRESTADO_MANUAL_NO_PERMITIDO'
+      );
+    }
+
     const store = getDemoStore();
     const libro = store.libros.find((l) => Number(l.id) === Number(datos.libro_id));
     if (!libro) throw new AppError('El libro asociado no existe.', 404, 'LIBRO_NO_EXISTE');
@@ -611,6 +619,14 @@ export const demoRelationalRepository = {
         'No se puede cambiar manualmente el estado de un ejemplar que tiene un préstamo activo. Registre primero su devolución.',
         409,
         'EJEMPLAR_EN_PRESTAMO_ACTIVO'
+      );
+    }
+
+    if (!tienePrestamoActivo && datos.estado === 'prestado') {
+      throw new AppError(
+        'No se puede asignar manualmente el estado "prestado" sin registrar un préstamo activo.',
+        409,
+        'ESTADO_PRESTADO_MANUAL_NO_PERMITIDO'
       );
     }
 

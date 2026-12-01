@@ -128,6 +128,9 @@ export default function LoansAdminPage() {
 
     if (primerLibroConDisp) {
       await seleccionarLibroParaPrestamo(primerLibroConDisp.id);
+    } else {
+      setLibroSeleccionadoId('');
+      setEjemplaresLibro([]);
     }
   };
 
@@ -355,6 +358,11 @@ export default function LoansAdminPage() {
                     </option>
                   ))}
                 </select>
+                {usuarios.filter((u) => u.activo).length === 0 && (
+                  <p className="text-[11px] text-amber-800 mt-1">
+                    No existen usuarios activos disponibles para préstamo en el padrón.
+                  </p>
+                )}
               </div>
 
               {/* Paso 2: Buscar y seleccionar libro */}
@@ -385,6 +393,11 @@ export default function LoansAdminPage() {
                     </option>
                   ))}
                 </select>
+                {libros.length === 0 && (
+                  <p className="text-[11px] text-amber-800">
+                    No hay obras catalogadas todavía. Registre primero un libro y sus ejemplares.
+                  </p>
+                )}
               </div>
 
               {/* Paso 3: Seleccionar ejemplar físico disponible */}
@@ -410,6 +423,12 @@ export default function LoansAdminPage() {
                     </option>
                   ))}
                 </select>
+                {libroSeleccionadoId &&
+                  ejemplaresLibro.filter((ej) => ej.estado === 'disponible').length === 0 && (
+                    <p className="text-[11px] text-amber-800 mt-1">
+                      La obra seleccionada no cuenta con ejemplares en estado disponible.
+                    </p>
+                  )}
               </div>
 
               {/* Paso 4 y 5: Fechas de préstamo y límite */}

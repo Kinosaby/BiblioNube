@@ -601,26 +601,32 @@ export default function BooksAdminPage() {
                   Autores Asignados * (Relación 1FN)
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-40 overflow-y-auto p-3 rounded-sm border border-slate-300 bg-slate-50">
-                  {autores.map((a) => {
-                    const seleccionado = form.autores_ids.includes(Number(a.id));
-                    return (
-                      <button
-                        key={a.id}
-                        type="button"
-                        onClick={() => toggleAutorEnFormulario(a.id)}
-                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-xs font-medium border text-left transition-colors cursor-pointer ${
-                          seleccionado
-                            ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
-                            : 'bg-white text-slate-700 border-slate-300 hover:border-slate-500'
-                        }`}
-                      >
-                        <span className="w-3.5 h-3.5 rounded-xs flex items-center justify-center border border-current shrink-0">
-                          {seleccionado && <Check className="w-2.5 h-2.5" />}
-                        </span>
-                        <span className="truncate">{a.nombre}</span>
-                      </button>
-                    );
-                  })}
+                  {autores.length === 0 ? (
+                    <p className="col-span-full text-xs text-slate-500 text-center py-2">
+                      No hay autores registrados. Agregue uno con el campo inferior.
+                    </p>
+                  ) : (
+                    autores.map((a) => {
+                      const seleccionado = form.autores_ids.includes(Number(a.id));
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          onClick={() => toggleAutorEnFormulario(a.id)}
+                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-sm text-xs font-medium border text-left transition-colors cursor-pointer ${
+                            seleccionado
+                              ? 'bg-[#1b2a4a] text-white border-[#1b2a4a]'
+                              : 'bg-white text-slate-700 border-slate-300 hover:border-slate-500'
+                          }`}
+                        >
+                          <span className="w-3.5 h-3.5 rounded-xs flex items-center justify-center border border-current shrink-0">
+                            {seleccionado && <Check className="w-2.5 h-2.5" />}
+                          </span>
+                          <span className="truncate">{a.nombre}</span>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
 
                 {/* Crear autor rápido en línea */}
@@ -729,7 +735,10 @@ export default function BooksAdminPage() {
                   </span>
                   <strong className="text-slate-900 inline-flex items-center gap-1 font-mono">
                     <Star className="w-3.5 h-3.5 fill-[#b48a3e] text-[#b48a3e]" />
-                    {libroDetalle.calificacion_promedio} ({libroDetalle.total_resenas} reseñas)
+                    {libroDetalle.calificacion_promedio > 0
+                      ? libroDetalle.calificacion_promedio
+                      : 'S/C'}{' '}
+                    ({libroDetalle.total_resenas} reseñas)
                   </strong>
                 </div>
               </div>
@@ -761,34 +770,40 @@ export default function BooksAdminPage() {
                   </form>
                 </div>
 
-                <div className="grid sm:grid-cols-2 gap-2.5">
-                  {(libroDetalle.ejemplares || []).map((ej) => (
-                    <div
-                      key={ej.id}
-                      className="p-3 rounded-sm border border-slate-300 bg-white flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <span className="font-mono font-bold text-slate-900">
-                          {ej.codigo_inventario}
-                        </span>
-                        <span className="text-slate-500 font-mono ml-2">ID #{ej.id}</span>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-sm font-semibold uppercase text-[10px] border ${
-                          ej.estado === 'disponible'
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                            : ej.estado === 'prestado'
-                            ? 'bg-slate-100 border-slate-300 text-slate-800'
-                            : ej.estado === 'mantenimiento'
-                            ? 'bg-amber-50 border-amber-300 text-amber-900'
-                            : 'bg-red-50 border-red-300 text-red-900'
-                        }`}
+                {(libroDetalle.ejemplares || []).length === 0 ? (
+                  <div className="p-4 rounded-sm border border-slate-300 bg-slate-50 text-xs text-slate-500 text-center">
+                    Esta obra aún no tiene ejemplares físicos registrados en inventario.
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    {libroDetalle.ejemplares.map((ej) => (
+                      <div
+                        key={ej.id}
+                        className="p-3 rounded-sm border border-slate-300 bg-white flex items-center justify-between text-xs"
                       >
-                        {ej.estado}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                        <div>
+                          <span className="font-mono font-bold text-slate-900">
+                            {ej.codigo_inventario}
+                          </span>
+                          <span className="text-slate-500 font-mono ml-2">ID #{ej.id}</span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-sm font-semibold uppercase text-[10px] border ${
+                            ej.estado === 'disponible'
+                              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                              : ej.estado === 'prestado'
+                              ? 'bg-slate-100 border-slate-300 text-slate-800'
+                              : ej.estado === 'mantenimiento'
+                              ? 'bg-amber-50 border-amber-300 text-amber-900'
+                              : 'bg-red-50 border-red-300 text-red-900'
+                          }`}
+                        >
+                          {ej.estado}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

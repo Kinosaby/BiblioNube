@@ -17,9 +17,9 @@ Existen dos vías dentro del sistema para dar de alta usuarios con rol `alumno`:
 
 ---
 
-## 2. Guion Paso a Paso para la Exposición Universitaria (15 Pasos)
+## 2. Guion Paso a Paso para la Operación y Revisión (15 Pasos)
 
-El sistema permite ejecutar de principio a fin los 15 pasos del flujo de demostración:
+El sistema permite ejecutar de principio a fin los 15 pasos del flujo completo:
 
 1. **Iniciar sesión como bibliotecario:** En la pantalla de bienvenida (`/`) haz clic en **"Acceso Administrativo"** (o en **"Acceso al Sistema"**) e inicia sesión en `/login` ingresando el correo `admin@biblionube.edu.mx` o la matrícula `ADMIN-001` y la contraseña `Biblio2026!`.
 2. **Entrar al Tablero General (Dashboard):** Revisa las tarjetas de indicadores KPI, el monitoreo de préstamos vencidos y las gráficas en tiempo real en `/admin/dashboard`.
@@ -42,6 +42,6 @@ El sistema permite ejecutar de principio a fin los 15 pasos del flujo de demostr
 ## 3. Gestión de Perfil y Contraseña (`Mi Cuenta`)
 
 Tanto en el **Panel Administrativo** como en el **Catálogo Público (OPAC)**, el usuario autenticado dispone del botón de configuración de usuario (**Mi Cuenta**, ícono de engrane junto a su nombre/matrícula) que abre el modal **Mi Cuenta Institucional** con dos pestañas:
-- **Datos Personales:** Permite actualizar matrícula, nombre(s), apellidos y correo institucional (`PUT /api/auth/perfil`).
+- **Datos Personales:** Permite actualizar nombre(s), apellidos y correo institucional (`PUT /api/auth/perfil`), y también la matrícula en el caso del rol `bibliotecario`.
 - **Cambiar Contraseña:** Permite actualizar la clave de acceso validando la contraseña actual (`PUT /api/auth/cambiar-password`).
 - En caso de olvido de clave, la pestaña **"Recuperar Clave"** en `/login?modo=recuperar` permite verificar correo + matrícula (`POST /api/auth/recuperar-password`) y definir una nueva contraseña (`POST /api/auth/restablecer-password`).

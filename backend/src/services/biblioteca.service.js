@@ -268,7 +268,6 @@ export const bibliotecaService = {
 
     const mapLibros = Object.fromEntries(libros.map((l) => [Number(l.id), l]));
     const mapUsuarios = Object.fromEntries(usuarios.map((u) => [Number(u.id), u]));
-    const mapCategorias = Object.fromEntries(categorias.map((c) => [Number(c.id), c]));
 
     // 1. Indicadores principales (KPIs)
     const total_libros = libros.length;

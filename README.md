@@ -4,7 +4,7 @@
 
 - **Base de Datos Relacional (Transaccional):** **Supabase (PostgreSQL)** para `usuarios`, `categorias`, `autores`, `libros`, `libros_autores`, `ejemplares` y `prestamos`.
 - **Base de Datos No Relacional (Documental y Eventos):** **MongoDB Atlas** para `resenas` (con respuestas anidadas y etiquetas) y `actividad` (eventos de `busqueda` y `visita`).
-- **API REST Propia:** Desarrollada en **Node.js** y **Express.js** con autenticación JWT / Supabase Auth, validaciones, control de acceso por roles (`alumno` y `bibliotecario`), seguridad HTTP (`helmet`, `cors`, `express-rate-limit`) y **Modo Demostración** integrado.
+- **API REST Propia:** Desarrollada en **Node.js** y **Express.js** con autenticación JWT, validaciones, control de acceso por roles (`alumno` y `bibliotecario`), seguridad HTTP (`helmet`, `cors`, `express-rate-limit`) y **almacenamiento local de respaldo**.
 - **Frontend Institucional:** Desarrollado con **React**, **Vite**, **Tailwind CSS**, **Lucide React**, **Recharts** y **React Router**.
 
 ---
@@ -18,10 +18,10 @@ BiblioNube/
 │   │   ├── config/           # Conexión a Supabase, MongoDB Atlas y variables de entorno
 │   │   ├── controllers/      # Controladores HTTP por módulo
 │   │   ├── middlewares/      # Autenticación JWT, autorización por roles y manejo de errores
-│   │   ├── repositories/     # Repositorios PostgreSQL, MongoDB y Modo Demostración
+│   │   ├── repositories/     # Repositorios PostgreSQL, MongoDB y almacén local
 │   │   ├── routes/           # Definición de endpoints REST (/api/*)
 │   │   ├── services/         # Lógica de negocio e integración híbrida PG + MongoDB
-│   │   ├── utils/            # Cálculo dinámico de vencimientos, fechas y seeders
+│   │   ├── utils/            # Cálculo dinámico de vencimientos, fechas y errores
 │   │   ├── validators/       # Validación y sanitización de entradas
 │   │   ├── app.js            # Configuración de Express
 │   │   └── server.js         # Punto de entrada del servidor
@@ -38,7 +38,8 @@ BiblioNube/
 │   └── package.json
 ├── database/                 # Scripts de Bases de Datos
 │   ├── postgresql/
-│   │   └── 01_schema_biblionube.sql          # Tablas, FKs, Triggers, Vista y cuenta inicial de administración
+│   │   ├── 01_schema_biblionube.sql          # Tablas, FKs, Triggers, RLS, Vista y cuenta inicial de administración
+│   │   └── 02_consultas_verificacion.sql     # Consultas SQL listas para verificación en Supabase SQL Editor
 │   └── mongodb/
 │       └── 01_collections_validation.mongodb.js # Colecciones con $jsonSchema e índices
 ├── docs/                     # Documentación Técnica y Manuales

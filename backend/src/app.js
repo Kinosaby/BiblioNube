@@ -49,6 +49,7 @@ const limitadorAuth = rateLimit({
 
 app.use('/api', limitadorGeneral);
 app.use('/api/auth/login', limitadorAuth);
+app.use('/api/auth/registro', limitadorAuth);
 app.use('/api/auth/recuperar-password', limitadorAuth);
 app.use('/api/auth/restablecer-password', limitadorAuth);
 

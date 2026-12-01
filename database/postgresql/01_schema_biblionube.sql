@@ -3,6 +3,7 @@
 -- Motor Relacional: PostgreSQL / Supabase
 -- Archivo: 01_schema_biblionube.sql
 -- Convenciones: español, minúsculas, snake_case, sin acentos ni ñ, plural
+-- Script idempotente: puede ejecutarse de forma segura múltiples veces.
 -- =============================================================================
 
 -- Limpieza opcional (descomentar solo en entorno de desarrollo limpio)
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     CONSTRAINT chk_usuarios_rol CHECK (rol IN ('alumno', 'bibliotecario'))
 );
 
+DROP TRIGGER IF EXISTS trg_usuarios_actualizado_en ON usuarios;
 CREATE TRIGGER trg_usuarios_actualizado_en
 BEFORE UPDATE ON usuarios
 FOR EACH ROW EXECUTE FUNCTION actualizar_timestamp_auditoria();
@@ -100,6 +102,7 @@ CREATE TABLE IF NOT EXISTS libros (
     )
 );
 
+DROP TRIGGER IF EXISTS trg_libros_actualizado_en ON libros;
 CREATE TRIGGER trg_libros_actualizado_en
 BEFORE UPDATE ON libros
 FOR EACH ROW EXECUTE FUNCTION actualizar_timestamp_auditoria();
@@ -139,6 +142,7 @@ CREATE TABLE IF NOT EXISTS ejemplares (
     )
 );
 
+DROP TRIGGER IF EXISTS trg_ejemplares_actualizado_en ON ejemplares;
 CREATE TRIGGER trg_ejemplares_actualizado_en
 BEFORE UPDATE ON ejemplares
 FOR EACH ROW EXECUTE FUNCTION actualizar_timestamp_auditoria();
@@ -174,6 +178,7 @@ CREATE TABLE IF NOT EXISTS prestamos (
     )
 );
 
+DROP TRIGGER IF EXISTS trg_prestamos_actualizado_en ON prestamos;
 CREATE TRIGGER trg_prestamos_actualizado_en
 BEFORE UPDATE ON prestamos
 FOR EACH ROW EXECUTE FUNCTION actualizar_timestamp_auditoria();
@@ -188,10 +193,12 @@ ON prestamos (ejemplar_id)
 WHERE estado = 'activo' AND fecha_devolucion IS NULL;
 
 -- =============================================================================
--- 10. ÍNDICES DE RENDIMIENTO PARA CONSULTAS FRECUENTES
+-- 10. ÍNDICES DE RENDIMIENTO Y UNICIDAD INSENSIBLE A MAYÚSCULAS
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS idx_usuarios_rol ON usuarios(rol);
 CREATE INDEX IF NOT EXISTS idx_usuarios_activo ON usuarios(activo);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_usuarios_matricula_lower ON usuarios (LOWER(matricula));
+CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_usuarios_correo_lower ON usuarios (LOWER(correo));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_categorias_nombre_lower ON categorias (LOWER(nombre));
 CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_autores_nombre_lower ON autores (LOWER(nombre));
 CREATE INDEX IF NOT EXISTS idx_libros_titulo ON libros(titulo);
@@ -199,6 +206,7 @@ CREATE INDEX IF NOT EXISTS idx_libros_categoria_id ON libros(categoria_id);
 CREATE INDEX IF NOT EXISTS idx_libros_autores_autor_id ON libros_autores(autor_id);
 CREATE INDEX IF NOT EXISTS idx_ejemplares_libro_id ON ejemplares(libro_id);
 CREATE INDEX IF NOT EXISTS idx_ejemplares_estado ON ejemplares(estado);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_ejemplares_codigo_lower ON ejemplares (LOWER(codigo_inventario));
 CREATE INDEX IF NOT EXISTS idx_prestamos_usuario_id ON prestamos(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_prestamos_estado ON prestamos(estado);
 CREATE INDEX IF NOT EXISTS idx_prestamos_fecha_limite ON prestamos(fecha_limite);
@@ -207,7 +215,8 @@ CREATE INDEX IF NOT EXISTS idx_prestamos_fecha_limite ON prestamos(fecha_limite)
 -- 11. VISTA DE CONSULTA: PRÉSTAMOS VENCIDOS (CALCULADOS DINÁMICAMENTE)
 -- Un préstamo está vencido cuando fecha_limite < CURRENT_DATE y fecha_devolucion IS NULL
 -- =============================================================================
-CREATE OR REPLACE VIEW vista_prestamos_vencidos AS
+CREATE OR REPLACE VIEW vista_prestamos_vencidos
+WITH (security_invoker = true) AS
 SELECT
     p.id,
     p.usuario_id,
@@ -235,8 +244,31 @@ WHERE p.fecha_devolucion IS NULL
 ORDER BY dias_retraso DESC;
 
 -- =============================================================================
--- 12. CUENTA ADMINISTRATIVA INICIAL (PARA PRIMER ACCESO AL SISTEMA)
+-- 12. SEGURIDAD (ROW LEVEL SECURITY EN SUPABASE)
+-- Bloquea el acceso público directo vía PostgREST (anon key), protegiendo
+-- datos personales y usuarios.password_hash.
+-- El backend de BiblioNube utiliza SUPABASE_SERVICE_ROLE_KEY, la cual omite RLS.
 -- =============================================================================
-INSERT INTO usuarios (matricula, nombre, apellidos, correo, rol, activo)
-VALUES ('ADMIN-001', 'Administrador', 'Bibliotecario', 'admin@biblionube.edu.mx', 'bibliotecario', TRUE)
-ON CONFLICT (matricula) DO NOTHING;
+ALTER TABLE usuarios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE categorias ENABLE ROW LEVEL SECURITY;
+ALTER TABLE autores ENABLE ROW LEVEL SECURITY;
+ALTER TABLE libros ENABLE ROW LEVEL SECURITY;
+ALTER TABLE libros_autores ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ejemplares ENABLE ROW LEVEL SECURITY;
+ALTER TABLE prestamos ENABLE ROW LEVEL SECURITY;
+
+-- =============================================================================
+-- 13. CUENTA ADMINISTRATIVA INICIAL (PARA PRIMER ACCESO AL SISTEMA)
+-- Credenciales iniciales: ADMIN-001 / admin@biblionube.edu.mx | Clave: Biblio2026!
+-- =============================================================================
+INSERT INTO usuarios (matricula, nombre, apellidos, correo, rol, activo, password_hash)
+VALUES (
+    'ADMIN-001',
+    'Administrador',
+    'Bibliotecario',
+    'admin@biblionube.edu.mx',
+    'bibliotecario',
+    TRUE,
+    '$2a$10$0UFE.NB8dPcMvoRZeyJg0.ExwSm97pABtXctQd/aXVE6TON8HBVlW'
+)
+ON CONFLICT DO NOTHING;

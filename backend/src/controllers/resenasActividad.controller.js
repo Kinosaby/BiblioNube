@@ -116,7 +116,7 @@ export const resenasActividadController = {
     res.status(200).json({
       ok: true,
       mensaje:
-        'Los datos del repositorio de demostración han sido restaurados a su estado académico inicial.'
+        'El almacén local ha sido restaurado a su estado inicial limpio (solo cuenta ADMIN-001).'
     });
   }
 };

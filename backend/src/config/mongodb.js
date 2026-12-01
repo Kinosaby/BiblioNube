@@ -9,7 +9,7 @@ let estadoMongo = {
   conectado: false,
   estado: 'no_configurado', // 'no_configurado' | 'conectado' | 'error_conexion'
   mensaje:
-    'Credenciales MONGODB_URI pendientes de configurar en .env. Operando con repositorio documental de demostración.',
+    'Credenciales MONGODB_URI pendientes de configurar en .env. Operando con almacén documental local.',
   ultima_verificacion: null
 };
 
@@ -17,10 +17,12 @@ const esquemaResenas = {
   $jsonSchema: {
     bsonType: 'object',
     required: ['libro_id', 'usuario_id', 'calificacion', 'comentario', 'creado_en'],
+    additionalProperties: false,
     properties: {
-      libro_id: { bsonType: ['long', 'int', 'double', 'number'] },
-      usuario_id: { bsonType: ['long', 'int', 'double', 'number'] },
-      calificacion: { bsonType: ['int', 'long', 'number'], minimum: 1, maximum: 5 },
+      _id: { bsonType: 'objectId' },
+      libro_id: { bsonType: ['long', 'int', 'number'] },
+      usuario_id: { bsonType: ['long', 'int', 'number'] },
+      calificacion: { bsonType: 'int', minimum: 1, maximum: 5 },
       comentario: { bsonType: 'string', minLength: 1, maxLength: 1000 },
       etiquetas: { bsonType: 'array', items: { bsonType: 'string' } },
       respuestas: {
@@ -28,8 +30,9 @@ const esquemaResenas = {
         items: {
           bsonType: 'object',
           required: ['usuario_id', 'comentario', 'creado_en'],
+          additionalProperties: false,
           properties: {
-            usuario_id: { bsonType: ['long', 'int', 'double', 'number'] },
+            usuario_id: { bsonType: ['long', 'int', 'number'] },
             comentario: { bsonType: 'string', minLength: 1, maxLength: 1000 },
             creado_en: { bsonType: 'date' }
           }
@@ -44,53 +47,89 @@ const esquemaActividad = {
   $jsonSchema: {
     bsonType: 'object',
     required: ['usuario_id', 'tipo', 'detalle', 'creado_en'],
+    additionalProperties: false,
     properties: {
-      usuario_id: { bsonType: ['long', 'int', 'double', 'number'] },
+      _id: { bsonType: 'objectId' },
+      usuario_id: { bsonType: ['long', 'int', 'number'] },
       tipo: { bsonType: 'string', enum: ['busqueda', 'visita'] },
-      detalle: { bsonType: 'object' },
+      detalle: {
+        bsonType: 'object',
+        oneOf: [
+          {
+            required: ['termino'],
+            properties: {
+              termino: { bsonType: 'string', minLength: 1 }
+            }
+          },
+          {
+            required: ['libro_id'],
+            properties: {
+              libro_id: { bsonType: ['long', 'int', 'number'] }
+            }
+          }
+        ]
+      },
       creado_en: { bsonType: 'date' }
     }
   }
 };
 
+async function asegurarColeccionConValidador(db, existentes, nombre, validator) {
+  if (!existentes.includes(nombre)) {
+    await db.createCollection(nombre, {
+      validator,
+      validationLevel: 'strict',
+      validationAction: 'error'
+    });
+  } else {
+    await db.command({
+      collMod: nombre,
+      validator,
+      validationLevel: 'strict',
+      validationAction: 'error'
+    });
+  }
+}
+
 async function asegurarColeccionesEIndices(db) {
-  const existentes = (await db.listCollections().toArray()).map((c) => c.name);
+  try {
+    const existentes = (await db.listCollections().toArray()).map((c) => c.name);
 
-  if (!existentes.includes('resenas')) {
-    await db.createCollection('resenas', { validator: esquemaResenas });
-  }
-  if (!existentes.includes('actividad')) {
-    await db.createCollection('actividad', { validator: esquemaActividad });
-  }
+    await asegurarColeccionConValidador(db, existentes, 'resenas', esquemaResenas);
+    await asegurarColeccionConValidador(db, existentes, 'actividad', esquemaActividad);
 
-  await db.collection('resenas').createIndex(
-    { libro_id: 1, creado_en: -1 },
-    { name: 'idx_resenas_libro_fecha' }
-  );
-  await db.collection('resenas').createIndex(
-    { usuario_id: 1 },
-    { name: 'idx_resenas_usuario' }
-  );
-  await db.collection('resenas').createIndex(
-    { calificacion: -1 },
-    { name: 'idx_resenas_calificacion' }
-  );
-  await db.collection('actividad').createIndex(
-    { tipo: 1, creado_en: -1 },
-    { name: 'idx_actividad_tipo_fecha' }
-  );
-  await db.collection('actividad').createIndex(
-    { 'detalle.libro_id': 1 },
-    { name: 'idx_actividad_detalle_libro' }
-  );
-  await db.collection('actividad').createIndex(
-    { 'detalle.termino': 1 },
-    { name: 'idx_actividad_detalle_termino' }
-  );
-  await db.collection('actividad').createIndex(
-    { usuario_id: 1, creado_en: -1 },
-    { name: 'idx_actividad_usuario_fecha' }
-  );
+    await db.collection('resenas').createIndex(
+      { libro_id: 1, creado_en: -1 },
+      { name: 'idx_resenas_libro_fecha' }
+    );
+    await db.collection('resenas').createIndex(
+      { usuario_id: 1 },
+      { name: 'idx_resenas_usuario' }
+    );
+    await db.collection('resenas').createIndex(
+      { calificacion: -1 },
+      { name: 'idx_resenas_calificacion' }
+    );
+    await db.collection('actividad').createIndex(
+      { tipo: 1, creado_en: -1 },
+      { name: 'idx_actividad_tipo_fecha' }
+    );
+    await db.collection('actividad').createIndex(
+      { 'detalle.libro_id': 1 },
+      { name: 'idx_actividad_detalle_libro' }
+    );
+    await db.collection('actividad').createIndex(
+      { 'detalle.termino': 1 },
+      { name: 'idx_actividad_detalle_termino' }
+    );
+    await db.collection('actividad').createIndex(
+      { usuario_id: 1, creado_en: -1 },
+      { name: 'idx_actividad_usuario_fecha' }
+    );
+  } catch (err) {
+    // No desconectar Atlas si el ping fue exitoso pero faltan privilegios de esquema/índices
+    console.warn('[BiblioNube MongoDB] Aviso al inicializar validadores/índices:', err.message);
+  }
 }
 
 export async function inicializarMongoDB() {
@@ -101,7 +140,7 @@ export async function inicializarMongoDB() {
     estadoMongo.conectado = false;
     estadoMongo.estado = 'no_configurado';
     estadoMongo.mensaje =
-      'Credenciales de MongoDB Atlas no configuradas en .env. Usando repositorio documental de demostración.';
+      'Credenciales de MongoDB Atlas no configuradas en .env. Usando almacén documental local.';
     return estadoMongo;
   }
 

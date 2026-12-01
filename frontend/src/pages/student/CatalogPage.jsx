@@ -71,8 +71,11 @@ export default function CatalogPage() {
 
   const handleBuscarSubmit = async (e) => {
     e.preventDefault();
-    setPagina(1);
-    await cargarCatalogo(termino, categoriaActiva, soloDisponibles, 1);
+    if (pagina !== 1) {
+      setPagina(1);
+    } else {
+      await cargarCatalogo(termino, categoriaActiva, soloDisponibles, 1);
+    }
     if (usuario && termino.trim()) {
       api.actividad
         .registrar('busqueda', { termino: termino.trim() })

@@ -304,6 +304,11 @@ export default function CopiesAdminPage() {
                     </option>
                   ))}
                 </select>
+                {libros.length === 0 && (
+                  <p className="text-[11px] text-amber-800 mt-1">
+                    No existen libros catalogados. Registre primero una obra en el Catálogo Bibliográfico.
+                  </p>
+                )}
               </div>
 
               <div>

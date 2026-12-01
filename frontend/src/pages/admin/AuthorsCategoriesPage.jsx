@@ -167,7 +167,12 @@ export default function AuthorsCategoriesPage() {
             </div>
 
             <div className="divide-y divide-slate-200 max-h-[500px] overflow-y-auto">
-              {autores.map((a) => (
+              {autores.length === 0 ? (
+                <div className="px-4 py-10 text-center text-xs text-slate-500">
+                  No existen autores registrados. Agregue el primer autor en el formulario superior.
+                </div>
+              ) : (
+                autores.map((a) => (
                 <div
                   key={a.id}
                   className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50"
@@ -237,7 +242,8 @@ export default function AuthorsCategoriesPage() {
                     </>
                   )}
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
 
@@ -273,7 +279,12 @@ export default function AuthorsCategoriesPage() {
             </div>
 
             <div className="divide-y divide-slate-200 max-h-[500px] overflow-y-auto">
-              {categorias.map((c) => (
+              {categorias.length === 0 ? (
+                <div className="px-4 py-10 text-center text-xs text-slate-500">
+                  No existen clasificaciones registradas. Agregue la primera categoría en el formulario superior.
+                </div>
+              ) : (
+                categorias.map((c) => (
                 <div
                   key={c.id}
                   className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50"
@@ -343,7 +354,8 @@ export default function AuthorsCategoriesPage() {
                     </>
                   )}
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
         </div>

@@ -200,27 +200,33 @@ export default function DashboardPage() {
             <p className="text-[11px] text-slate-500">Registros transaccionales (PostgreSQL)</p>
           </div>
           <div className="p-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={datos?.prestamos_por_mes || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" />
-                <XAxis dataKey="mes" tick={{ fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar
-                  dataKey="prestamos"
-                  name="Préstamos"
-                  fill="#1b2a4a"
-                  radius={[2, 2, 0, 0]}
-                />
-                <Bar
-                  dataKey="devueltos"
-                  name="Devoluciones"
-                  fill="#2e5a44"
-                  radius={[2, 2, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            {(datos?.prestamos_por_mes || []).length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500 text-center px-4">
+                Aún no hay movimientos de préstamo registrados.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={datos.prestamos_por_mes}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" />
+                  <XAxis dataKey="mes" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar
+                    dataKey="prestamos"
+                    name="Préstamos"
+                    fill="#1b2a4a"
+                    radius={[2, 2, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="devueltos"
+                    name="Devoluciones"
+                    fill="#2e5a44"
+                    radius={[2, 2, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -233,24 +239,30 @@ export default function DashboardPage() {
             <p className="text-[11px] text-slate-500">Bitácora de visitas (MongoDB + PG)</p>
           </div>
           <div className="p-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                layout="vertical"
-                data={datos?.libros_mas_consultados || []}
-                margin={{ left: 10, right: 15 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis
-                  type="category"
-                  dataKey="titulo_corto"
-                  width={120}
-                  tick={{ fontSize: 10 }}
-                />
-                <Tooltip />
-                <Bar dataKey="visitas" name="Consultas" fill="#334155" radius={[0, 2, 2, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {(datos?.libros_mas_consultados || []).length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500 text-center px-4">
+                Aún no existen consultas registradas en el catálogo.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  layout="vertical"
+                  data={datos.libros_mas_consultados}
+                  margin={{ left: 10, right: 15 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <YAxis
+                    type="category"
+                    dataKey="titulo_corto"
+                    width={120}
+                    tick={{ fontSize: 10 }}
+                  />
+                  <Tooltip />
+                  <Bar dataKey="visitas" name="Consultas" fill="#334155" radius={[0, 2, 2, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -263,25 +275,31 @@ export default function DashboardPage() {
             <p className="text-[11px] text-slate-500">Préstamos y consultas por área temática</p>
           </div>
           <div className="p-4 h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                layout="vertical"
-                data={datos?.categorias_mas_populares || []}
-                margin={{ left: 10, right: 15 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
-                <YAxis
-                  type="category"
-                  dataKey="nombre_corto"
-                  width={120}
-                  tick={{ fontSize: 10 }}
-                />
-                <Tooltip />
-                <Bar dataKey="prestamos" name="Préstamos" fill="#1b2a4a" stackId="a" />
-                <Bar dataKey="visitas" name="Consultas" fill="#b48a3e" stackId="a" />
-              </BarChart>
-            </ResponsiveContainer>
+            {(datos?.categorias_mas_populares || []).length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500 text-center px-4">
+                Sin demanda registrada por clasificación temática.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  layout="vertical"
+                  data={datos.categorias_mas_populares}
+                  margin={{ left: 10, right: 15 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <YAxis
+                    type="category"
+                    dataKey="nombre_corto"
+                    width={120}
+                    tick={{ fontSize: 10 }}
+                  />
+                  <Tooltip />
+                  <Bar dataKey="prestamos" name="Préstamos" fill="#1b2a4a" stackId="a" />
+                  <Bar dataKey="visitas" name="Consultas" fill="#b48a3e" stackId="a" />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>
@@ -315,7 +333,14 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {(datos?.prestamos_recientes || []).map((p) => (
+                {(datos?.prestamos_recientes || []).length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 px-4 text-center text-xs text-slate-500">
+                      No existen operaciones de circulación registradas todavía.
+                    </td>
+                  </tr>
+                ) : (
+                  datos.prestamos_recientes.map((p) => (
                   <tr key={p.id} className="hover:bg-slate-50">
                     <td className="py-2.5 px-4">
                       <p className="font-semibold text-slate-900">
@@ -348,7 +373,8 @@ export default function DashboardPage() {
                       )}
                     </td>
                   </tr>
-                ))}
+                ))
+                )}
               </tbody>
             </table>
           </div>
