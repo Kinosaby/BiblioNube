@@ -34,6 +34,20 @@ export const usuariosController = {
       const targetId = Number(req.params.id);
       const validado = validarUsuarioPayload(req.body, true);
 
+      if (validado.matricula !== undefined && validado.rol === undefined) {
+        const usuarioActual = await getRelationalRepo().obtenerUsuarioPorId(targetId);
+        if (!usuarioActual) {
+          throw new AppError('Usuario no encontrado.', 404, 'NO_ENCONTRADO');
+        }
+        if (usuarioActual.rol === 'alumno' && !/^[0-9]+$/.test(validado.matricula)) {
+          throw new AppError(
+            'La matrícula de alumno debe contener únicamente números (sin letras ni símbolos).',
+            400,
+            'VALIDACION_USUARIO'
+          );
+        }
+      }
+
       if (targetId === Number(req.usuario?.id)) {
         if (validado.activo === false) {
           throw new AppError(

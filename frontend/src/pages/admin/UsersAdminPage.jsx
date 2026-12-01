@@ -327,16 +327,30 @@ export default function UsersAdminPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Matrícula *
+                    Matrícula * {form.rol === 'alumno' ? '(solo números)' : ''}
                   </label>
                   <input
                     type="text"
+                    inputMode={form.rol === 'alumno' ? 'numeric' : 'text'}
+                    pattern={form.rol === 'alumno' ? '[0-9]+' : undefined}
+                    title={
+                      form.rol === 'alumno'
+                        ? 'La matrícula de alumno debe contener únicamente números'
+                        : undefined
+                    }
                     required
                     maxLength={20}
                     value={form.matricula}
                     onChange={(e) =>
-                      setForm({ ...form, matricula: e.target.value.toUpperCase() })
+                      setForm({
+                        ...form,
+                        matricula:
+                          form.rol === 'alumno'
+                            ? e.target.value.replace(/\D/g, '')
+                            : e.target.value.toUpperCase()
+                      })
                     }
+                    placeholder={form.rol === 'alumno' ? 'Solo números (ej. 2430036)' : 'Ej. BIB-001'}
                     className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono"
                   />
                 </div>
@@ -347,7 +361,17 @@ export default function UsersAdminPage() {
                   <select
                     value={form.rol}
                     disabled={Number(usuarioEditando?.id) === Number(usuarioActual?.id)}
-                    onChange={(e) => setForm({ ...form, rol: e.target.value })}
+                    onChange={(e) => {
+                      const nuevoRol = e.target.value;
+                      setForm({
+                        ...form,
+                        rol: nuevoRol,
+                        matricula:
+                          nuevoRol === 'alumno'
+                            ? form.matricula.replace(/\D/g, '')
+                            : form.matricula
+                      });
+                    }}
                     className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm bg-white disabled:bg-slate-100 disabled:text-slate-500"
                   >
                     <option value="alumno">alumno</option>

@@ -95,6 +95,14 @@ export default function LoginPage() {
 
   const handleRegistro = async (e) => {
     e.preventDefault();
+    if (!/^[0-9]+$/.test(formRegistro.matricula)) {
+      notify(
+        'La matrícula de alumno debe contener únicamente números (sin letras ni símbolos).',
+        'error',
+        'Validación'
+      );
+      return;
+    }
     if (formRegistro.password !== formRegistro.confirmarPassword) {
       notify('Las contraseñas ingresadas no coinciden.', 'error', 'Validación');
       return;
@@ -363,17 +371,23 @@ export default function LoginPage() {
                 <form onSubmit={handleRegistro} className="space-y-3.5">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Matrícula Escolar *
+                      Matrícula Escolar * (solo números)
                     </label>
                     <input
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]+"
+                      title="La matrícula escolar debe contener únicamente números"
                       required
                       maxLength={20}
                       value={formRegistro.matricula}
                       onChange={(e) =>
-                        setFormRegistro({ ...formRegistro, matricula: e.target.value.toUpperCase() })
+                        setFormRegistro({
+                          ...formRegistro,
+                          matricula: e.target.value.replace(/\D/g, '')
+                        })
                       }
-                      placeholder="Matrícula escolar"
+                      placeholder="Ej. 2430036 (solo números)"
                       className="w-full px-3 py-2 rounded-sm border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#1b2a4a]"
                     />
                   </div>

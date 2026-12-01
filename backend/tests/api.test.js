@@ -136,10 +136,24 @@ test('5. Registrar dos ejemplares físicos para la obra', async () => {
 });
 
 test('6. Registrar alumno y consultar disponibilidad en catálogo', async () => {
+  // Intentar registrar alumno con letras en la matrícula debe fallar con 400 VALIDACION_USUARIO
+  const regConLetras = await peticion('/api/auth/registro', {
+    method: 'POST',
+    body: JSON.stringify({
+      matricula: 'ALU123A',
+      nombre: 'Laura',
+      apellidos: 'Méndez Ríos',
+      correo: 'laura.mendez@institucion.edu.mx',
+      password: 'Password123!'
+    })
+  });
+  assert.equal(regConLetras.status, 400);
+  assert.equal(regConLetras.data.codigo, 'VALIDACION_USUARIO');
+
   const regAlumno = await peticion('/api/auth/registro', {
     method: 'POST',
     body: JSON.stringify({
-      matricula: 'ALU-REAL-01',
+      matricula: '20260001',
       nombre: 'Laura',
       apellidos: 'Méndez Ríos',
       correo: 'laura.mendez@institucion.edu.mx',
@@ -155,7 +169,7 @@ test('6. Registrar alumno y consultar disponibilidad en catálogo', async () => 
     method: 'POST',
     headers: { Authorization: `Bearer ${tokenBibliotecario}` },
     body: JSON.stringify({
-      matricula: 'ALU-INA-01',
+      matricula: '20260002',
       nombre: 'Pedro',
       apellidos: 'Soto',
       correo: 'pedro.soto@institucion.edu.mx',
@@ -274,7 +288,7 @@ test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio 
   const loginMat = await peticion('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({
-      identificador: 'ALU-REAL-01',
+      identificador: '20260001',
       password: 'Password123!'
     })
   });
@@ -332,7 +346,7 @@ test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio 
     method: 'POST',
     body: JSON.stringify({
       correo: 'laura.mendez@institucion.edu.mx',
-      matricula: 'ALU-REAL-01'
+      matricula: '20260001'
     })
   });
   assert.equal(verifRec.status, 200);
@@ -344,7 +358,7 @@ test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio 
     method: 'POST',
     body: JSON.stringify({
       correo: 'laura.mendez@institucion.edu.mx',
-      matricula: 'ALU-REAL-01',
+      matricula: '20260001',
       nueva_password: 'ClaveSinToken789!'
     })
   });
@@ -354,7 +368,7 @@ test('9. Flujo completo de autenticación: login por matrícula, perfil, cambio 
     method: 'POST',
     body: JSON.stringify({
       correo: 'laura.mendez@institucion.edu.mx',
-      matricula: 'ALU-REAL-01',
+      matricula: '20260001',
       nueva_password: 'ClaveRestablecida789!',
       reset_token: verifRec.data.reset_token
     })

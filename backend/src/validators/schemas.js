@@ -236,6 +236,10 @@ export function validarUsuarioPayload(body, esActualizacion = false) {
     errores.push('El rol debe ser alumno o bibliotecario.');
   }
 
+  if (matricula !== undefined && matricula !== '' && rol === 'alumno' && !/^[0-9]+$/.test(matricula)) {
+    errores.push('La matrícula de alumno debe contener únicamente números (sin letras ni símbolos).');
+  }
+
   if (errores.length > 0) {
     throw new AppError(errores.join(' '), 400, 'VALIDACION_USUARIO', errores);
   }
