@@ -237,6 +237,15 @@ export default function AdminLayout() {
         <main className="flex-1 p-4 sm:p-8 max-w-7xl w-full mx-auto">
           <Outlet />
         </main>
+
+        <footer className="bg-white border-t border-slate-300 py-3 px-4 sm:px-8 text-xs text-slate-600 flex flex-col sm:flex-row items-center justify-between gap-1">
+          <span>
+            <strong className="font-serif-institucional text-slate-900">BiblioNube</strong> · Panel Administrativo
+          </span>
+          <span className="font-mono text-[11px] font-semibold text-[#1b2a4a]">
+            Created By Kinosaby
+          </span>
+        </footer>
       </div>
 
       <AccountModal

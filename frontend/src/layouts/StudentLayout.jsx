@@ -191,8 +191,10 @@ export default function StudentLayout() {
           <span>
             <strong className="font-serif-institucional text-slate-900">BiblioNube</strong> · Sistema Institucional de Gestión Bibliotecaria
           </span>
-          <span className="font-mono text-[11px] text-slate-500">
-            PostgreSQL (Supabase) + MongoDB Atlas · API REST Node.js
+          <span className="font-mono text-[11px] text-slate-500 flex items-center gap-2">
+            <span>PostgreSQL (Supabase) + MongoDB Atlas</span>
+            <span className="text-slate-300">|</span>
+            <span className="font-semibold text-[#1b2a4a]">Created By Kinosaby</span>
           </span>
         </div>
       </footer>

@@ -595,6 +595,17 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
+
+      <footer className="bg-white border-t border-slate-300 py-3.5 px-4 text-xs text-slate-600">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          <span>
+            <strong className="font-serif-institucional text-slate-900">BiblioNube</strong> · Sistema Institucional de Gestión Bibliotecaria
+          </span>
+          <span className="font-mono text-[11px] font-semibold text-[#1b2a4a]">
+            Created By Kinosaby
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }
