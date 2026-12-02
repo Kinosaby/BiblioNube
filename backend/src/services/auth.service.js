@@ -6,7 +6,7 @@ import { getRelationalRepo } from '../repositories/index.js';
 import { AppError } from '../utils/errors.js';
 import { validarUsuarioPayload, sanitizarTexto } from '../validators/schemas.js';
 
-const verificacionesRecuperacion = new Map();
+const tokensRecuperacionUsados = new Set();
 
 function sanitizarUsuario(usuario) {
   return {
@@ -151,11 +151,18 @@ export const authService = {
       );
     }
 
-    const token = crypto.randomBytes(24).toString('hex');
-    verificacionesRecuperacion.set(Number(usuario.id), {
-      token,
-      expiresAt: Date.now() + 15 * 60 * 1000
-    });
+    const jti = crypto.randomBytes(16).toString('hex');
+    const token = jwt.sign(
+      {
+        proposito: 'recuperar_password',
+        jti,
+        id: Number(usuario.id),
+        correo: usuario.correo.toLowerCase(),
+        matricula: usuario.matricula.toUpperCase()
+      },
+      env.JWT_SECRET,
+      { expiresIn: '15m' }
+    );
 
     return {
       enviado: true,
@@ -206,9 +213,7 @@ export const authService = {
       );
     }
 
-    const verif = verificacionesRecuperacion.get(Number(usuario.id));
-    if (!verif || verif.expiresAt < Date.now()) {
-      verificacionesRecuperacion.delete(Number(usuario.id));
+    if (!reset_token) {
       throw new AppError(
         'La verificación de recuperación ha expirado o no fue solicitada previamente.',
         400,
@@ -216,16 +221,34 @@ export const authService = {
       );
     }
 
-    if (!reset_token || String(reset_token) !== verif.token) {
+    let decoded;
+    try {
+      decoded = jwt.verify(String(reset_token), env.JWT_SECRET);
+    } catch {
       throw new AppError(
-        'El token de restablecimiento es obligatorio y debe coincidir con la verificación previa.',
+        'La verificación de recuperación ha expirado o el token no es válido.',
+        400,
+        'TOKEN_INVALIDO'
+      );
+    }
+
+    if (
+      decoded.proposito !== 'recuperar_password' ||
+      Number(decoded.id) !== Number(usuario.id) ||
+      String(decoded.correo).toLowerCase() !== correoLimpio ||
+      String(decoded.matricula).toUpperCase() !== matriculaLimpia ||
+      !decoded.jti ||
+      tokensRecuperacionUsados.has(decoded.jti)
+    ) {
+      throw new AppError(
+        'El token de restablecimiento no es válido o ya fue utilizado.',
         400,
         'TOKEN_INVALIDO'
       );
     }
 
     await repo.actualizarUsuario(usuario.id, { password: nuevaPassword });
-    verificacionesRecuperacion.delete(Number(usuario.id));
+    tokensRecuperacionUsados.add(decoded.jti);
 
     return {
       restablecido: true,

@@ -11,6 +11,9 @@ import {
 
 const app = express();
 
+// Confiar en el proxy inverso de Vercel para rate-limiting por IP real
+app.set('trust proxy', 1);
+
 // 1. Seguridad HTTP con Helmet
 app.use(helmet());
 
